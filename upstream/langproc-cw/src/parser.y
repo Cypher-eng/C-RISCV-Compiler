@@ -1,8 +1,5 @@
 // Adapted from: https://www.lysator.liu.se/c/ANSI-C-grammar-y.html
 
-// TODO: you can either continue adding to this grammar file or
-// rename parser_full.y to parser.y once you're happy with
-// how this example works.
 
 %code requires {
 	#include "ast.hpp"
@@ -31,7 +28,11 @@
   yytokentype  		token;
 }
 
-%token IDENTIFIER INT_CONSTANT FLOAT_CONSTANT STRING_LITERAL
+%token <string> IDENTIFIER
+%token <number_int> INT_CONSTANT
+%token <number_float> FLOAT_CONSTANT
+%token <string> STRING_LITERAL
+
 %token PTR_OP INC_OP DEC_OP LEFT_OP RIGHT_OP LE_OP GE_OP EQ_OP NE_OP AND_OP OR_OP
 %token MUL_ASSIGN DIV_ASSIGN MOD_ASSIGN ADD_ASSIGN SUB_ASSIGN LEFT_ASSIGN RIGHT_ASSIGN AND_ASSIGN XOR_ASSIGN OR_ASSIGN
 %token TYPE_NAME TYPEDEF EXTERN STATIC AUTO REGISTER SIZEOF
@@ -40,24 +41,36 @@
 %token CASE DEFAULT IF ELSE SWITCH WHILE DO FOR GOTO CONTINUE BREAK RETURN
 %token UNKNOWN
 
-%type <node> translation_unit external_declaration function_definition primary_expression postfix_expression
-%type <node> unary_expression cast_expression multiplicative_expression additive_expression shift_expression relational_expression
-%type <node> equality_expression and_expression exclusive_or_expression inclusive_or_expression logical_and_expression logical_or_expression
-%type <node> conditional_expression assignment_expression expression declarator direct_declarator statement compound_statement jump_statement
+%type <node> translation_unit external_declaration function_definition
+%type <node> declarator direct_declarator
+%type <node> statement compound_statement jump_statement
+%type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
+%type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
+%type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
+%type <node> postfix_expression primary_expression
 
 %type <node_list> statement_list
 
-%type <number_int> INT_CONSTANT STRING_LITERAL
-%type <number_float> FLOAT_CONSTANT
-%type <string> IDENTIFIER
 %type <type_specifier> type_specifier declaration_specifiers
 
+%left OR_OP
+%left AND_OP
+%left '|'
+%left '^'
+%left '&'
+%left EQ_OP NE_OP
+%left '<' '>' LE_OP GE_OP
+%left LEFT_OP RIGHT_OP
+%left '+' '-'
+%left '*' '/' '%'
+%right UMINUS
 
 %start ROOT
 %%
 
 ROOT
 	: translation_unit { g_root = $1; }
+	;
 
 translation_unit
 	: external_declaration { $$ = $1; }
@@ -78,9 +91,7 @@ declaration_specifiers
 	;
 
 type_specifier
-	: INT {
-		$$ = TypeSpecifier::INT;
-	}
+	: INT { $$ = TypeSpecifier::INT; }
 	;
 
 declarator
@@ -99,10 +110,16 @@ direct_declarator
 
 statement
 	: jump_statement { $$ = $1; }
+	| compound_statement { $$ = $1; }
 	;
 
 compound_statement
-	: '{' statement_list '}' { $$ = $2; }
+	: '{' '}' {
+		$$ = new NodeList();
+	}
+	| '{' statement_list '}' {
+		$$ = $2;
+	}
 	;
 
 statement_list
@@ -123,70 +140,97 @@ primary_expression
 	: INT_CONSTANT {
 		$$ = new IntConstant($1);
 	}
+	| IDENTIFIER {
+		$$ = new Identifier(std::move(*$1));
+		delete $1;
+	}
+	| '(' expression ')' {
+		$$ = $2;
+	}
 	;
 
 postfix_expression
-	: primary_expression
+	: primary_expression { $$ = $1; }
 	;
 
 unary_expression
-	: postfix_expression
+	: postfix_expression { $$ = $1; }
+	| '-' unary_expression %prec UMINUS {
+		$$ = new BinaryOp(BinaryOpKind::Sub,
+		                  NodePtr(new IntConstant(0)),
+		                  NodePtr($2));
+	}
 	;
 
 cast_expression
-	: unary_expression
+	: unary_expression { $$ = $1; }
 	;
 
 multiplicative_expression
-	: cast_expression
+	: cast_expression { $$ = $1; }
+	| multiplicative_expression '*' cast_expression {
+		$$ = new BinaryOp(BinaryOpKind::Mul, NodePtr($1), NodePtr($3));
+	}
+	| multiplicative_expression '/' cast_expression {
+		$$ = new BinaryOp(BinaryOpKind::Div, NodePtr($1), NodePtr($3));
+	}
+	| multiplicative_expression '%' cast_expression {
+		$$ = new BinaryOp(BinaryOpKind::Mod, NodePtr($1), NodePtr($3));
+	}
 	;
 
 additive_expression
-	: multiplicative_expression
+	: multiplicative_expression { $$ = $1; }
+	| additive_expression '+' multiplicative_expression {
+		$$ = new BinaryOp(BinaryOpKind::Add, NodePtr($1), NodePtr($3));
+	}
+	| additive_expression '-' multiplicative_expression {
+		$$ = new BinaryOp(BinaryOpKind::Sub, NodePtr($1), NodePtr($3));
+	}
 	;
 
 shift_expression
-	: additive_expression
+	: additive_expression { $$ = $1; }
 	;
 
 relational_expression
-	: shift_expression
+	: shift_expression { $$ = $1; }
 	;
 
 equality_expression
-	: relational_expression
+	: relational_expression { $$ = $1; }
 	;
 
 and_expression
-	: equality_expression
+	: equality_expression { $$ = $1; }
 	;
 
 exclusive_or_expression
-	: and_expression
+	: and_expression { $$ = $1; }
 	;
 
 inclusive_or_expression
-	: exclusive_or_expression
+	: exclusive_or_expression { $$ = $1; }
 	;
 
 logical_and_expression
-	: inclusive_or_expression
+	: inclusive_or_expression { $$ = $1; }
 	;
 
 logical_or_expression
-	: logical_and_expression
+	: logical_and_expression { $$ = $1; }
 	;
 
 conditional_expression
-	: logical_or_expression
+	: logical_or_expression { $$ = $1; }
 	;
 
 assignment_expression
-	: conditional_expression
+	: conditional_expression { $$ = $1; }
 	;
 
 expression
-	: assignment_expression
+	: assignment_expression { $$ = $1; }
 	;
 
 %%
@@ -216,3 +260,4 @@ NodePtr ParseAST(std::string file_name)
 
   return NodePtr(g_root);
 }
+
