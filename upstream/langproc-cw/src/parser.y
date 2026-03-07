@@ -109,11 +109,15 @@ direct_declarator
 	;
 
 declaration
-	: type_specifier IDENTIFIER ';' {
-		$$ = new Declaration(std::move(*$2));
-		delete $2;
-	}
-	;
+    : type_specifier IDENTIFIER ';' {
+        $$ = new Declaration(std::move(*$2), nullptr);
+        delete $2;
+    }
+    | type_specifier IDENTIFIER '=' expression ';' {
+        $$ = new Declaration(std::move(*$2), NodePtr($4));
+        delete $2;
+    }
+    ;
 
 statement
 	: jump_statement { $$ = $1; }

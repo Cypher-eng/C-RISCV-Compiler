@@ -19,9 +19,10 @@ void FunctionDefinition::EmitRISC(std::ostream& stream,
   context.current_function_name = function_name;
   context.collect_only = true;
 
+  std::ostringstream dummy_stream;
   context.EnterScope();
   if (compound_statement_ != nullptr) {
-    compound_statement_->EmitRISC(stream, context);
+    compound_statement_->EmitRISC(dummy_stream, context);
   }
   context.ExitScope();
 
