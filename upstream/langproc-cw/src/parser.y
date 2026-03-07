@@ -20,11 +20,11 @@
 %union {
   Node* node;
   NodeList* node_list;
-  int                number_int;
-  double             number_float;
+  int number_int;
+  double number_float;
   std::string* string;
-  TypeSpecifier      type_specifier;
-  yytokentype        token;
+  TypeSpecifier type_specifier;
+  yytokentype token;
 }
 
 %token <string> IDENTIFIER
@@ -42,15 +42,13 @@
 
 %type <node> translation_unit external_declaration function_definition
 %type <node> declarator direct_declarator
-%type <node> statement compound_statement jump_statement
+%type <node> statement compound_statement jump_statement declaration block_item
 %type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
 %type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
 %type <node> postfix_expression primary_expression
 
-/* --- 新增的类型绑定 --- */
-%type <node> declaration block_item
-%type <node_list> statement_list
+%type <node_list> block_item_list
 
 %type <type_specifier> type_specifier declaration_specifiers
 
@@ -65,6 +63,7 @@
 %left '+' '-'
 %left '*' '/' '%'
 %right UMINUS
+%right '='
 
 %start ROOT
 %%
@@ -109,28 +108,34 @@ direct_declarator
 	}
 	;
 
-
 declaration
-	: type_specifier declarator ';' {
-		$$ = new VariableDecl(NodePtr($2), nullptr);
-	}
-	| type_specifier declarator '=' expression ';' {
-		$$ = new VariableDecl(NodePtr($2), NodePtr($4));
+	: type_specifier IDENTIFIER ';' {
+		$$ = new Declaration(std::move(*$2));
+		delete $2;
 	}
 	;
 
 statement
 	: jump_statement { $$ = $1; }
 	| compound_statement { $$ = $1; }
-	| expression ';' { $$ = $1; }  
+	| expression ';' { $$ = $1; }
+	| IF '(' expression ')' statement {
+		$$ = new IfStatement(NodePtr($3), NodePtr($5), nullptr);
+	}
+	| IF '(' expression ')' statement ELSE statement {
+		$$ = new IfStatement(NodePtr($3), NodePtr($5), NodePtr($7));
+	}
+	| WHILE '(' expression ')' statement {
+		$$ = new WhileStatement(NodePtr($3), NodePtr($5));
+	}
 	;
 
 compound_statement
 	: '{' '}' {
-		$$ = new NodeList();
+		$$ = new CompoundStatement(nullptr);
 	}
-	| '{' statement_list '}' {
-		$$ = $2;
+	| '{' block_item_list '}' {
+		$$ = new CompoundStatement(NodePtr($2));
 	}
 	;
 
@@ -139,9 +144,14 @@ block_item
 	| declaration { $$ = $1; }
 	;
 
-statement_list
-	: block_item { $$ = new NodeList(NodePtr($1)); }
-	| statement_list block_item { $1->PushBack(NodePtr($2)); $$=$1; }
+block_item_list
+	: block_item {
+		$$ = new NodeList(NodePtr($1));
+	}
+	| block_item_list block_item {
+		$1->PushBack(NodePtr($2));
+		$$ = $1;
+	}
 	;
 
 jump_statement
@@ -173,7 +183,7 @@ postfix_expression
 unary_expression
 	: postfix_expression { $$ = $1; }
 	| '-' unary_expression %prec UMINUS {
-		$$ = new BinaryOp(BinaryOpKind::Sub,
+		$$ = new BinaryOp(BinaryOpType::Sub,
 		                  NodePtr(new IntConstant(0)),
 		                  NodePtr($2));
 	}
@@ -186,23 +196,23 @@ cast_expression
 multiplicative_expression
 	: cast_expression { $$ = $1; }
 	| multiplicative_expression '*' cast_expression {
-		$$ = new BinaryOp(BinaryOpKind::Mul, NodePtr($1), NodePtr($3));
+		$$ = new BinaryOp(BinaryOpType::Mul, NodePtr($1), NodePtr($3));
 	}
 	| multiplicative_expression '/' cast_expression {
-		$$ = new BinaryOp(BinaryOpKind::Div, NodePtr($1), NodePtr($3));
+		$$ = new BinaryOp(BinaryOpType::Div, NodePtr($1), NodePtr($3));
 	}
 	| multiplicative_expression '%' cast_expression {
-		$$ = new BinaryOp(BinaryOpKind::Mod, NodePtr($1), NodePtr($3));
+		$$ = new BinaryOp(BinaryOpType::Mod, NodePtr($1), NodePtr($3));
 	}
 	;
 
 additive_expression
 	: multiplicative_expression { $$ = $1; }
 	| additive_expression '+' multiplicative_expression {
-		$$ = new BinaryOp(BinaryOpKind::Add, NodePtr($1), NodePtr($3));
+		$$ = new BinaryOp(BinaryOpType::Add, NodePtr($1), NodePtr($3));
 	}
 	| additive_expression '-' multiplicative_expression {
-		$$ = new BinaryOp(BinaryOpKind::Sub, NodePtr($1), NodePtr($3));
+		$$ = new BinaryOp(BinaryOpType::Sub, NodePtr($1), NodePtr($3));
 	}
 	;
 
@@ -212,10 +222,28 @@ shift_expression
 
 relational_expression
 	: shift_expression { $$ = $1; }
+	| relational_expression '<' shift_expression {
+		$$ = new BinaryOp(BinaryOpType::LessThan, NodePtr($1), NodePtr($3));
+	}
+	| relational_expression '>' shift_expression {
+		$$ = new BinaryOp(BinaryOpType::GreaterThan, NodePtr($1), NodePtr($3));
+	}
+	| relational_expression LE_OP shift_expression {
+		$$ = new BinaryOp(BinaryOpType::LessEqual, NodePtr($1), NodePtr($3));
+	}
+	| relational_expression GE_OP shift_expression {
+		$$ = new BinaryOp(BinaryOpType::GreaterEqual, NodePtr($1), NodePtr($3));
+	}
 	;
 
 equality_expression
 	: relational_expression { $$ = $1; }
+	| equality_expression EQ_OP relational_expression {
+		$$ = new BinaryOp(BinaryOpType::Equal, NodePtr($1), NodePtr($3));
+	}
+	| equality_expression NE_OP relational_expression {
+		$$ = new BinaryOp(BinaryOpType::NotEqual, NodePtr($1), NodePtr($3));
+	}
 	;
 
 and_expression
@@ -232,21 +260,27 @@ inclusive_or_expression
 
 logical_and_expression
 	: inclusive_or_expression { $$ = $1; }
+	| logical_and_expression AND_OP inclusive_or_expression {
+		$$ = new BinaryOp(BinaryOpType::LogicalAnd, NodePtr($1), NodePtr($3));
+	}
 	;
 
 logical_or_expression
 	: logical_and_expression { $$ = $1; }
+	| logical_or_expression OR_OP logical_and_expression {
+		$$ = new BinaryOp(BinaryOpType::LogicalOr, NodePtr($1), NodePtr($3));
+	}
 	;
 
 conditional_expression
 	: logical_or_expression { $$ = $1; }
 	;
 
-
 assignment_expression
 	: conditional_expression { $$ = $1; }
-	| unary_expression '=' assignment_expression {
-		$$ = new BinaryOp(BinaryOpKind::Assign, NodePtr($1), NodePtr($3));
+	| IDENTIFIER '=' assignment_expression {
+		$$ = new Assignment(std::move(*$1), NodePtr($3));
+		delete $1;
 	}
 	;
 
