@@ -17,6 +17,7 @@ class Context {
 
   bool collect_only = false;
   std::string current_function_name;
+  std::vector<std::string> current_parameters;
 
   void ResetFunction() {
     next_local_offset = 0;
@@ -24,6 +25,7 @@ class Context {
     max_frame_size = 0;
     collect_only = false;
     current_function_name.clear();
+    current_parameters.clear();
     scopes.clear();
     scope_stack_size.clear();
     loop_break_labels.clear();

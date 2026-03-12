@@ -3,24 +3,30 @@
 namespace ast {
 
 void Declaration::EmitRISC(std::ostream& stream, Context& context) const {
-  int offset = context.DeclareLocal(identifier_);
+    int offset = context.DeclareLocal(identifier_);
 
-  if (initial_value_ != nullptr) {
-    initial_value_->EmitRISC(stream, context);
+    if (context.collect_only) {
+        if (initializer_ != nullptr) {
+            initializer_->EmitRISC(stream, context);
+        }
+        return;
+    }
 
-    stream << "    sw t0, " << offset << "(s0)" << std::endl;
-  }
+    if (initializer_ != nullptr) {
+        initializer_->EmitRISC(stream, context);
+        stream << "sw t0, " << offset << "(s0)" << std::endl;
+    }
 }
 
 void Declaration::Print(std::ostream& stream) const {
-  stream << "int " << identifier_;
-
-  if (initial_value_ != nullptr) {
-    stream << " = ";
-    initial_value_->Print(stream);
-  }
-
-  stream << ";" << std::endl;
+    stream << "int " << identifier_;
+    if (initializer_ != nullptr) {
+        stream << " = ";
+        initializer_->Print(stream);
+    }
+    stream << ";" << std::endl;
 }
 
-}  // namespace ast
+} // namespace ast
+
+

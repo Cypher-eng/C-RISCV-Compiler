@@ -40,15 +40,17 @@
 %token CASE DEFAULT IF ELSE SWITCH WHILE DO FOR GOTO CONTINUE BREAK RETURN
 %token UNKNOWN
 
-%type <node> translation_unit external_declaration function_definition
+%type <node_list> translation_unit block_item_list
+%type <node> external_declaration function_definition
 %type <node> declarator direct_declarator
 %type <node> statement compound_statement jump_statement declaration block_item
 %type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
 %type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
 %type <node> postfix_expression primary_expression
-
-%type <node_list> block_item_list
+%type <node> expression_opt for_init_opt
+%type <node> parameter_list parameter_list_opt
+%type <node> argument_expression_list argument_expression_list_opt
 
 %type <type_specifier> type_specifier declaration_specifiers
 
@@ -73,7 +75,13 @@ ROOT
 	;
 
 translation_unit
-	: external_declaration { $$ = $1; }
+	: external_declaration {
+		$$ = new NodeList(NodePtr($1));
+	}
+	| translation_unit external_declaration {
+		$1->PushBack(NodePtr($2));
+		$$ = $1;
+	}
 	;
 
 external_declaration
@@ -81,8 +89,14 @@ external_declaration
 	;
 
 function_definition
-	: declaration_specifiers declarator compound_statement {
-		$$ = new FunctionDefinition($1, NodePtr($2), NodePtr($3));
+	: declaration_specifiers IDENTIFIER '(' parameter_list_opt ')' compound_statement {
+		$$ = new FunctionDefinition(
+			$1,
+			NodePtr(new Identifier(std::move(*$2))),
+			NodePtr($4),
+			NodePtr($6)
+		);
+		delete $2;
 	}
 	;
 
@@ -109,15 +123,15 @@ direct_declarator
 	;
 
 declaration
-    : type_specifier IDENTIFIER ';' {
-        $$ = new Declaration(std::move(*$2), nullptr);
-        delete $2;
-    }
-    | type_specifier IDENTIFIER '=' expression ';' {
-        $$ = new Declaration(std::move(*$2), NodePtr($4));
-        delete $2;
-    }
-    ;
+	: type_specifier IDENTIFIER ';' {
+		$$ = new Declaration(std::move(*$2), nullptr);
+		delete $2;
+	}
+	| type_specifier IDENTIFIER '=' expression ';' {
+		$$ = new Declaration(std::move(*$2), NodePtr($4));
+		delete $2;
+	}
+	;
 
 statement
 	: jump_statement { $$ = $1; }
@@ -131,6 +145,15 @@ statement
 	}
 	| WHILE '(' expression ')' statement {
 		$$ = new WhileStatement(NodePtr($3), NodePtr($5));
+	}
+	| FOR '(' for_init_opt expression_opt ';' expression_opt ')' statement {
+		$$ = new ForStatement(NodePtr($3), NodePtr($4), NodePtr($6), NodePtr($8));
+	}
+	| BREAK ';' {
+		$$ = new BreakStatement();
+	}
+	| CONTINUE ';' {
+		$$ = new ContinueStatement();
 	}
 	;
 
@@ -182,6 +205,10 @@ primary_expression
 
 postfix_expression
 	: primary_expression { $$ = $1; }
+	| IDENTIFIER '(' argument_expression_list_opt ')' {
+		$$ = new FunctionCall(std::move(*$1), NodePtr($3));
+		delete $1;
+	}
 	;
 
 unary_expression
@@ -292,6 +319,49 @@ expression
 	: assignment_expression { $$ = $1; }
 	;
 
+expression_opt
+	: expression { $$ = $1; }
+	| { $$ = nullptr; }
+	;
+
+for_init_opt
+	: expression ';' { $$ = $1; }
+	| declaration { $$ = $1; }
+	| ';' { $$ = nullptr; }
+	;
+
+parameter_list_opt
+	: parameter_list { $$ = $1; }
+	| { $$ = nullptr; }
+	;
+
+parameter_list
+	: type_specifier IDENTIFIER {
+		$$ = new ParameterList(std::move(*$2));
+		delete $2;
+	}
+	| parameter_list ',' type_specifier IDENTIFIER {
+		static_cast<ParameterList*>($1)->AddParameter(std::move(*$4));
+		delete $4;
+		$$ = $1;
+	}
+	;
+
+argument_expression_list_opt
+	: argument_expression_list { $$ = $1; }
+	| { $$ = nullptr; }
+	;
+
+argument_expression_list
+	: assignment_expression {
+		$$ = new ArgumentList(NodePtr($1));
+	}
+	| argument_expression_list ',' assignment_expression {
+		static_cast<ArgumentList*>($1)->AddArgument(NodePtr($3));
+		$$ = $1;
+	}
+	;
+
 %%
 
 void yyerror (const char *s)
@@ -319,3 +389,4 @@ NodePtr ParseAST(std::string file_name)
 
   return NodePtr(g_root);
 }
+

@@ -18,5 +18,11 @@
 #include "ast_node.hpp"
 #include "ast_type_specifier.hpp"
 #include "ast_while_statement.hpp"
+#include "ast_break_statement.hpp"
+#include "ast_continue_statement.hpp"
+#include "ast_for_statement.hpp"
+#include "ast_parameter_list.hpp"
+#include "ast_argument_list.hpp"
+#include "ast_function_call.hpp"
 
 ast::NodePtr ParseAST(std::string file_name);

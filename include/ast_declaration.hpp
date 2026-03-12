@@ -5,17 +5,18 @@
 namespace ast {
 
 class Declaration : public Node {
- private:
-  std::string identifier_;
-  NodePtr initial_value_;
+private:
+    std::string identifier_;
+    NodePtr initializer_;
 
- public:
-  Declaration(std::string identifier, NodePtr initial_value)
-      : identifier_(std::move(identifier)),
-        initial_value_(std::move(initial_value)) {}
+public:
+    explicit Declaration(std::string identifier, NodePtr initializer = nullptr)
+        : identifier_(std::move(identifier)),
+          initializer_(std::move(initializer)) {}
 
-  void EmitRISC(std::ostream& stream, Context& context) const override;
-  void Print(std::ostream& stream) const override;
+    void EmitRISC(std::ostream& stream, Context& context) const override;
+    void Print(std::ostream& stream) const override;
 };
 
-}  // namespace ast
+} // namespace ast
+
