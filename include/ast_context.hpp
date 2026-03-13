@@ -19,6 +19,8 @@ class Context {
   std::string current_function_name;
   std::vector<std::string> current_parameters;
 
+  std::unordered_map<std::string, int> globals;
+
   void ResetFunction() {
     next_local_offset = 0;
     current_frame_size = 0;
@@ -38,8 +40,9 @@ class Context {
   }
 
   void ExitScope() {
-    if (scopes.empty())
+    if (scopes.empty()) {
       throw std::runtime_error("ExitScope on empty scope stack");
+    }
 
     int bytes = scope_stack_size.back();
     scope_stack_size.pop_back();
@@ -50,10 +53,13 @@ class Context {
   }
 
   int DeclareLocal(const std::string& name, int bytes = 4) {
-    if (scopes.empty()) EnterScope();
+    if (scopes.empty()) {
+      EnterScope();
+    }
 
-    if (scopes.back().find(name) != scopes.back().end())
+    if (scopes.back().find(name) != scopes.back().end()) {
       throw std::runtime_error("redeclaration of local: " + name);
+    }
 
     next_local_offset -= bytes;
     current_frame_size += bytes;
@@ -68,21 +74,40 @@ class Context {
   }
 
   int LookupLocal(const std::string& name) const {
-    for (int i = (int)scopes.size() - 1; i >= 0; --i) {
+    for (int i = static_cast<int>(scopes.size()) - 1; i >= 0; --i) {
       auto it = scopes[i].find(name);
-      if (it != scopes[i].end()) return it->second;
+      if (it != scopes[i].end()) {
+        return it->second;
+      }
     }
-    throw std::runtime_error("unknown identifier: " + name);
+    throw std::runtime_error("unknown local identifier: " + name);
+  }
+
+  void DeclareGlobal(const std::string& name, int init_value = 0, bool has_initializer = false) {
+    (void)init_value;
+    (void)has_initializer;
+
+    if (globals.find(name) != globals.end()) {
+      throw std::runtime_error("redeclaration of global: " + name);
+    }
+    globals[name] = 1;
+  }
+
+  bool IsGlobal(const std::string& name) const {
+    return globals.find(name) != globals.end();
   }
 
   int GetAlignedStackSize() const {
-    if (max_frame_size == 0) return 0;
+    if (max_frame_size == 0) {
+      return 0;
+    }
     int remainder = max_frame_size % 16;
-    return (remainder == 0) ? max_frame_size
-                            : max_frame_size + (16 - remainder);
+    return (remainder == 0) ? max_frame_size : max_frame_size + (16 - remainder);
   }
 
-  std::string NewLabel() { return ".L" + std::to_string(label_count++); }
+  std::string NewLabel() {
+    return ".L" + std::to_string(label_count++);
+  }
 
   void EnterLoop(const std::string& break_label,
                  const std::string& continue_label) {
@@ -91,21 +116,24 @@ class Context {
   }
 
   void ExitLoop() {
-    if (loop_break_labels.empty() || loop_continue_labels.empty())
+    if (loop_break_labels.empty() || loop_continue_labels.empty()) {
       throw std::runtime_error("ExitLoop on empty loop stack");
+    }
     loop_break_labels.pop_back();
     loop_continue_labels.pop_back();
   }
 
   std::string CurrentBreakLabel() const {
-    if (loop_break_labels.empty())
+    if (loop_break_labels.empty()) {
       throw std::runtime_error("break used outside loop");
+    }
     return loop_break_labels.back();
   }
 
   std::string CurrentContinueLabel() const {
-    if (loop_continue_labels.empty())
+    if (loop_continue_labels.empty()) {
       throw std::runtime_error("continue used outside loop");
+    }
     return loop_continue_labels.back();
   }
 

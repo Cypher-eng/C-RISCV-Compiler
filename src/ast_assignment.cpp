@@ -12,8 +12,21 @@ void Assignment::EmitRISC(std::ostream& stream, Context& context) const {
 
   if (expression_ != nullptr) {
     expression_->EmitRISC(stream, context);
-    int offset = context.LookupLocal(identifier_);
-    stream << "sw t0, " << offset << "(s0)" << std::endl;
+
+    try {
+      int offset = context.LookupLocal(identifier_);
+      stream << "sw t0, " << offset << "(s0)" << std::endl;
+      return;
+    } catch (...) {
+    }
+
+    if (context.IsGlobal(identifier_)) {
+      stream << "la t1, " << identifier_ << std::endl;
+      stream << "sw t0, 0(t1)" << std::endl;
+      return;
+    }
+
+    throw std::runtime_error("unknown identifier: " + identifier_);
   }
 }
 
