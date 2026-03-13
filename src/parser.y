@@ -41,13 +41,13 @@
 %token UNKNOWN
 
 %type <node_list> translation_unit block_item_list
-%type <node> external_declaration function_definition
+%type <node> external_declaration function_definition function_declaration global_declaration
 %type <node> declarator direct_declarator
 %type <node> statement compound_statement jump_statement declaration block_item
 %type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
 %type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
-%type <node> postfix_expression primary_expression
+%type <node> postfix_expression primary_expression array_access
 %type <node> expression_opt for_init_opt
 %type <node> parameter_list parameter_list_opt
 %type <node> argument_expression_list argument_expression_list_opt
@@ -86,6 +86,8 @@ translation_unit
 
 external_declaration
 	: function_definition { $$ = $1; }
+	| function_declaration { $$ = $1; }
+	| global_declaration { $$ = $1; }
 	;
 
 function_definition
@@ -100,8 +102,35 @@ function_definition
 	}
 	;
 
+function_declaration
+	: declaration_specifiers IDENTIFIER '(' parameter_list_opt ')' ';' {
+		$$ = new FunctionDeclaration(
+			$1,
+			std::move(*$2),
+			NodePtr($4)
+		);
+		delete $2;
+	}
+	;
+
+global_declaration
+	: type_specifier IDENTIFIER ';' {
+		$$ = new GlobalDeclaration(std::move(*$2), nullptr);
+		delete $2;
+	}
+	| type_specifier IDENTIFIER '=' INT_CONSTANT ';' {
+		$$ = new GlobalDeclaration(std::move(*$2), NodePtr(new IntConstant($4)));
+		delete $2;
+	}
+	| type_specifier IDENTIFIER '[' INT_CONSTANT ']' ';' {
+		$$ = new GlobalArrayDeclaration(std::move(*$2), $4);
+		delete $2;
+	}
+	;
+
 declaration_specifiers
 	: type_specifier { $$ = $1; }
+	| EXTERN type_specifier { $$ = $2; }
 	;
 
 type_specifier
@@ -129,6 +158,10 @@ declaration
 	}
 	| type_specifier IDENTIFIER '=' expression ';' {
 		$$ = new Declaration(std::move(*$2), NodePtr($4));
+		delete $2;
+	}
+	| type_specifier IDENTIFIER '[' INT_CONSTANT ']' ';' {
+		$$ = new ArrayDeclaration(std::move(*$2), $4);
 		delete $2;
 	}
 	;
@@ -190,6 +223,13 @@ jump_statement
 	}
 	;
 
+array_access
+	: IDENTIFIER '[' expression ']' {
+		$$ = new ArrayAccess(std::move(*$1), NodePtr($3));
+		delete $1;
+	}
+	;
+
 primary_expression
 	: INT_CONSTANT {
 		$$ = new IntConstant($1);
@@ -197,6 +237,9 @@ primary_expression
 	| IDENTIFIER {
 		$$ = new Identifier(std::move(*$1));
 		delete $1;
+	}
+	| array_access {
+		$$ = $1;
 	}
 	| '(' expression ')' {
 		$$ = $2;
@@ -279,14 +322,23 @@ equality_expression
 
 and_expression
 	: equality_expression { $$ = $1; }
+	| and_expression '&' equality_expression {
+		$$ = new BinaryOp(BinaryOpType::BitwiseAnd, NodePtr($1), NodePtr($3));
+	}
 	;
 
 exclusive_or_expression
 	: and_expression { $$ = $1; }
+	| exclusive_or_expression '^' and_expression {
+		$$ = new BinaryOp(BinaryOpType::BitwiseXor, NodePtr($1), NodePtr($3));
+	}
 	;
 
 inclusive_or_expression
 	: exclusive_or_expression { $$ = $1; }
+	| inclusive_or_expression '|' exclusive_or_expression {
+		$$ = new BinaryOp(BinaryOpType::BitwiseOr, NodePtr($1), NodePtr($3));
+	}
 	;
 
 logical_and_expression
@@ -311,6 +363,10 @@ assignment_expression
 	: conditional_expression { $$ = $1; }
 	| IDENTIFIER '=' assignment_expression {
 		$$ = new Assignment(std::move(*$1), NodePtr($3));
+		delete $1;
+	}
+	| IDENTIFIER '[' expression ']' '=' assignment_expression {
+		$$ = new ArrayAssignment(std::move(*$1), NodePtr($3), NodePtr($6));
 		delete $1;
 	}
 	;

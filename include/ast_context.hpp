@@ -11,7 +11,7 @@ class Context {
  public:
   int label_count = 0;
 
-  int next_local_offset = -8; // avoid occupy ra and s0
+  int next_local_offset = 0;
   int current_frame_size = 0;
   int max_frame_size = 0;
 
@@ -22,7 +22,7 @@ class Context {
   std::unordered_map<std::string, int> globals;
 
   void ResetFunction() {
-    next_local_offset = -8;
+    next_local_offset = 0;
     current_frame_size = 0;
     max_frame_size = 0;
     collect_only = false;
@@ -90,6 +90,7 @@ class Context {
     if (globals.find(name) != globals.end()) {
       throw std::runtime_error("redeclaration of global: " + name);
     }
+
     globals[name] = 1;
   }
 
@@ -101,6 +102,7 @@ class Context {
     if (max_frame_size == 0) {
       return 0;
     }
+
     int remainder = max_frame_size % 16;
     return (remainder == 0) ? max_frame_size : max_frame_size + (16 - remainder);
   }
@@ -119,6 +121,7 @@ class Context {
     if (loop_break_labels.empty() || loop_continue_labels.empty()) {
       throw std::runtime_error("ExitLoop on empty loop stack");
     }
+
     loop_break_labels.pop_back();
     loop_continue_labels.pop_back();
   }
@@ -127,6 +130,7 @@ class Context {
     if (loop_break_labels.empty()) {
       throw std::runtime_error("break used outside loop");
     }
+
     return loop_break_labels.back();
   }
 
@@ -134,6 +138,7 @@ class Context {
     if (loop_continue_labels.empty()) {
       throw std::runtime_error("continue used outside loop");
     }
+
     return loop_continue_labels.back();
   }
 
@@ -146,3 +151,4 @@ class Context {
 };
 
 }  // namespace ast
+

@@ -24,5 +24,11 @@
 #include "ast_parameter_list.hpp"
 #include "ast_argument_list.hpp"
 #include "ast_function_call.hpp"
+#include "ast_function_declaration.hpp"
+#include "ast_global_declaration.hpp"
+#include "ast_array_access.hpp"
+#include "ast_array_assignment.hpp"
+#include "ast_array_declaration.hpp"
+#include "ast_global_array_declaration.hpp"
 
 ast::NodePtr ParseAST(std::string file_name);

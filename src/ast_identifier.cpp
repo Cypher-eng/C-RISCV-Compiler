@@ -29,4 +29,3 @@ void Identifier::Print(std::ostream& stream) const {
 
 }  // namespace ast
 
-

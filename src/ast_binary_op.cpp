@@ -99,6 +99,15 @@ void BinaryOp::EmitRISC(std::ostream& stream, Context& context) const {
       stream << "sub t0, t1, t0" << std::endl;
       stream << "snez t0, t0" << std::endl;
       break;
+    case BinaryOpType::BitwiseAnd:
+      stream << "and t0, t1, t0" << std::endl;
+      break;
+    case BinaryOpType::BitwiseOr:
+      stream << "or t0, t1, t0" << std::endl;
+      break;
+    case BinaryOpType::BitwiseXor:
+      stream << "xor t0, t1, t0" << std::endl;
+      break;
     case BinaryOpType::LogicalAnd:
     case BinaryOpType::LogicalOr:
       break;
@@ -148,6 +157,15 @@ void BinaryOp::Print(std::ostream& stream) const {
       break;
     case BinaryOpType::LogicalOr:
       stream << " || ";
+      break;
+    case BinaryOpType::BitwiseAnd:
+      stream << " & ";
+      break;
+    case BinaryOpType::BitwiseOr:
+      stream << " | ";
+      break;
+    case BinaryOpType::BitwiseXor:
+      stream << " ^ ";
       break;
   }
 

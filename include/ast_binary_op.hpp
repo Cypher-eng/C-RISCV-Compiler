@@ -17,7 +17,10 @@ enum class BinaryOpType {
   Equal,
   NotEqual,
   LogicalAnd,
-  LogicalOr
+  LogicalOr,
+  BitwiseAnd,
+  BitwiseOr,
+  BitwiseXor
 };
 
 class BinaryOp : public Node {
@@ -28,7 +31,7 @@ class BinaryOp : public Node {
 
  public:
   BinaryOp(BinaryOpType op, NodePtr left, NodePtr right)
-      : op_(op), left_(std::move(left)), right_(std::move(right)) {};
+      : op_(op), left_(std::move(left)), right_(std::move(right)) {}
 
   void EmitRISC(std::ostream& stream, Context& context) const override;
   void Print(std::ostream& stream) const override;

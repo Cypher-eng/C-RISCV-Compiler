@@ -39,3 +39,4 @@ void Assignment::Print(std::ostream& stream) const {
 }
 
 }  // namespace ast
+
