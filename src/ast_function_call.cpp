@@ -22,12 +22,19 @@ void FunctionCall::EmitRISC(std::ostream& stream, Context& context) const {
         }
 
         const auto& args = arg_list->GetArguments();
+        if (args.size() > 8) {
+            throw std::runtime_error("More than 8 arguments not supported");
+        }
+
+        for (std::size_t i = args.size(); i > 0; --i) {
+            args[i - 1]->EmitRISC(stream, context);
+            stream << "addi sp, sp, -4" << std::endl;
+            stream << "sw t0, 0(sp)" << std::endl;
+        }
+
         for (std::size_t i = 0; i < args.size(); ++i) {
-            if (i >= 8) {
-                throw std::runtime_error("More than 8 arguments not supported");
-            }
-            args[i]->EmitRISC(stream, context);
-            stream << "mv " << arg_regs[i] << ", t0" << std::endl;
+            stream << "lw " << arg_regs[i] << ", 0(sp)" << std::endl;
+            stream << "addi sp, sp, 4" << std::endl;
         }
     }
 
