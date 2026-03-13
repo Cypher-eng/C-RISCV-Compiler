@@ -62,7 +62,23 @@ IS  (u|U|l|L)*
 0[xX]{H}+{IS}?		{yylval.number_int = (int)strtol(yytext, NULL, 0); return(INT_CONSTANT);}
 0{D}+{IS}?		    {yylval.number_int = (int)strtol(yytext, NULL, 0); return(INT_CONSTANT);}
 {D}+{IS}?		      {yylval.number_int = (int)strtol(yytext, NULL, 0); return(INT_CONSTANT);}
-L?'(\\.|[^\\'])+'	{yylval.number_int = (int)strtol(yytext, NULL, 0); return(INT_CONSTANT);}
+L?'(\\.|[^\\'])+' {
+    if (yytext[1] != '\\') {
+        yylval.number_int = yytext[1];
+    }
+    else {
+        switch (yytext[2]) {
+            case 'n': yylval.number_int = '\n'; break;
+            case 't': yylval.number_int = '\t'; break;
+            case 'r': yylval.number_int = '\r'; break;
+            case '0': yylval.number_int = '\0'; break;
+            case '\\': yylval.number_int = '\\'; break;
+            case '\'': yylval.number_int = '\''; break;
+            default:  yylval.number_int = yytext[2]; break;
+        }
+    }
+    return(INT_CONSTANT);
+}
 
 {D}+{E}{FS}?		        {yylval.number_float = strtod(yytext, NULL); return(FLOAT_CONSTANT);}
 {D}*"."{D}+({E})?{FS}?	{yylval.number_float = strtod(yytext, NULL); return(FLOAT_CONSTANT);}
@@ -117,7 +133,6 @@ L?\"(\\.|[^\\"])*\"	{/* TODO process string literal */; return(STRING_LITERAL);}
 "|"			   {return('|');}
 "?"			   {return('?');}
 
-[ \a\b\t\v\f\n\r]		{/* ignore new lines and special sequences */}
-.			              {std::cerr << "Unknown token: " << yytext << std::endl; return(UNKNOWN);}
+
 
 %%
