@@ -1,6 +1,6 @@
 #include "ast_function_definition.hpp"
-#include "ast_identifier.hpp"
 #include "ast_direct_declarator.hpp"
+#include "ast_identifier.hpp"
 #include "ast_parameter_list.hpp"
 
 #include <sstream>
@@ -18,24 +18,27 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
         function_name = function_name.substr(0, function_name.size() - 2);
     }
 
+    std::ostringstream dummy;
+
     context.ResetFunction();
     context.current_function_name = function_name;
     context.collect_only = true;
 
-    context.EnterScope();
-
     if (parameters_ != nullptr) {
-        parameters_->EmitRISC(stream, context);
+        parameters_->EmitRISC(dummy, context);
+        context.EnterScope();
         for (const auto& param : context.current_parameters) {
             context.DeclareLocal(param);
         }
+        if (compound_statement_ != nullptr) {
+            compound_statement_->EmitRISC(dummy, context);
+        }
+        context.ExitScope();
+    } else {
+        if (compound_statement_ != nullptr) {
+            compound_statement_->EmitRISC(dummy, context);
+        }
     }
-
-    if (compound_statement_ != nullptr) {
-        compound_statement_->EmitRISC(stream, context);
-    }
-
-    context.ExitScope();
 
     int local_stack_size = context.GetAlignedStackSize();
     int frame_size = local_stack_size + 16;
@@ -53,10 +56,9 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
     context.current_function_name = function_name;
     context.collect_only = false;
 
-    context.EnterScope();
-
     if (parameters_ != nullptr) {
-        parameters_->EmitRISC(stream, context);
+        parameters_->EmitRISC(dummy, context);
+        context.EnterScope();
 
         static const char* arg_regs[] = {"a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"};
         for (std::size_t i = 0; i < context.current_parameters.size(); ++i) {
@@ -66,13 +68,17 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
             int offset = context.DeclareLocal(context.current_parameters[i]);
             stream << "sw " << arg_regs[i] << ", " << offset << "(s0)" << std::endl;
         }
-    }
 
-    if (compound_statement_ != nullptr) {
-        compound_statement_->EmitRISC(stream, context);
-    }
+        if (compound_statement_ != nullptr) {
+            compound_statement_->EmitRISC(stream, context);
+        }
 
-    context.ExitScope();
+        context.ExitScope();
+    } else {
+        if (compound_statement_ != nullptr) {
+            compound_statement_->EmitRISC(stream, context);
+        }
+    }
 
     stream << ".Lreturn_" << function_name << ":" << std::endl;
     stream << "lw ra, " << frame_size - 4 << "(sp)" << std::endl;
