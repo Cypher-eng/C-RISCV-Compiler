@@ -47,6 +47,7 @@
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
 %type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
 %type <node> postfix_expression primary_expression array_access
+%type <node> pointer_dereference
 %type <node> expression_opt for_init_opt
 %type <node> parameter_list parameter_list_opt argument_expression_list argument_expression_list_opt
 
@@ -133,7 +134,7 @@ declaration_specifiers
 
 type_specifier
     : INT { $$ = TypeSpecifier::INT; }
-    | VOID { $$ = TypeSpecifier::INT; /* 临时 Hack：防止 void f() 崩溃 */ }
+    | VOID { $$ = TypeSpecifier::INT; }
     ;
 
 declaration
@@ -149,13 +150,17 @@ declaration
         $$ = new ArrayDeclaration(std::move(*$2), $4);
         delete $2;
     }
+    | type_specifier '*' IDENTIFIER ';' {
+        $$ = new Declaration(std::move(*$3), nullptr);
+        delete $3;
+    }
     ;
 
 statement
     : jump_statement { $$ = $1; }
     | compound_statement { $$ = $1; }
     | expression ';' { $$ = $1; }
-    | ';' { $$ = nullptr; /* 完美修复空语句 for(;;) 崩溃 */ }
+    | ';' { $$ = nullptr; }
     | IF '(' expression ')' statement {
         $$ = new IfStatement(NodePtr($3), NodePtr($5), nullptr);
     }
@@ -215,6 +220,13 @@ jump_statement
     }
     ;
 
+pointer_dereference
+    : '*' IDENTIFIER {
+        $$ = new Dereference(std::move(*$2));
+        delete $2;
+    }
+    ;
+
 array_access
     : IDENTIFIER '[' expression ']' {
         $$ = new ArrayAccess(std::move(*$1), NodePtr($3));
@@ -231,6 +243,9 @@ primary_expression
         delete $1;
     }
     | array_access {
+        $$ = $1;
+    }
+    | pointer_dereference {
         $$ = $1;
     }
     | '(' expression ')' {
@@ -262,6 +277,10 @@ unary_expression
         $$ = new BinaryOp(BinaryOpType::BitwiseXor,
                           NodePtr($2),
                           NodePtr(new IntConstant(-1)));
+    }
+    | '&' IDENTIFIER {
+        $$ = new AddressOf(std::move(*$2));
+        delete $2;
     }
     ;
 
@@ -371,6 +390,10 @@ assignment_expression
         $$ = new ArrayAssignment(std::move(*$1), NodePtr($3), NodePtr($6));
         delete $1;
     }
+    | '*' IDENTIFIER '=' assignment_expression {
+        $$ = new PointerAssignment(std::move(*$2), NodePtr($4));
+        delete $2;
+    }
     ;
 
 expression
@@ -390,7 +413,7 @@ for_init_opt
 
 parameter_list_opt
     : parameter_list { $$ = $1; }
-    | VOID { $$ = nullptr; /* 完美修复 int main(void) */ }
+    | VOID { $$ = nullptr; }
     | { $$ = nullptr; }
     ;
 
@@ -448,3 +471,4 @@ NodePtr ParseAST(std::string file_name)
 
   return NodePtr(g_root);
 }
+

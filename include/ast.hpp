@@ -30,5 +30,8 @@
 #include "ast_array_assignment.hpp"
 #include "ast_array_declaration.hpp"
 #include "ast_global_array_declaration.hpp"
+#include "ast_address_of.hpp"
+#include "ast_dereference.hpp"
+#include "ast_pointer_assignment.hpp"
 
 ast::NodePtr ParseAST(std::string file_name);
