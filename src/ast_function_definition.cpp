@@ -28,7 +28,8 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
         parameters_->EmitRISC(dummy, context);
         context.EnterScope();
         for (const auto& param : context.current_parameters) {
-            context.DeclareLocal(param);
+            bool is_float = (param.type == TypeSpecifier::FLOAT);
+            context.DeclareLocal(param.name, 4, is_float);
         }
         if (compound_statement_ != nullptr) {
             compound_statement_->EmitRISC(dummy, context);
@@ -43,14 +44,14 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
     int local_stack_size = context.GetAlignedStackSize();
     int frame_size = local_stack_size + 16;
 
-    stream << ".text" << std::endl;
-    stream << ".globl " << function_name << std::endl;
-    stream << function_name << ":" << std::endl;
+    stream << ".text\n";
+    stream << ".globl " << function_name << "\n";
+    stream << function_name << ":\n";
 
-    stream << "addi sp, sp, -" << frame_size << std::endl;
-    stream << "sw ra, " << frame_size - 4 << "(sp)" << std::endl;
-    stream << "sw s0, " << frame_size - 8 << "(sp)" << std::endl;
-    stream << "addi s0, sp, " << frame_size << std::endl;
+    stream << "addi sp, sp, -" << frame_size << "\n";
+    stream << "sw ra, " << frame_size - 4 << "(sp)\n";
+    stream << "sw s0, " << frame_size - 8 << "(sp)\n";
+    stream << "addi s0, sp, " << frame_size << "\n";
 
     context.ResetFunction();
     context.current_function_name = function_name;
@@ -61,12 +62,23 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
         context.EnterScope();
 
         static const char* arg_regs[] = {"a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"};
+        static const char* farg_regs[] = {"fa0", "fa1", "fa2", "fa3", "fa4", "fa5", "fa6", "fa7"};
+
+        int int_reg_idx = 0;
+        int float_reg_idx = 0;
+
         for (std::size_t i = 0; i < context.current_parameters.size(); ++i) {
-            if (i >= 8) {
-                throw std::runtime_error("More than 8 parameters not supported");
+            const auto& param = context.current_parameters[i];
+            bool is_float = (param.type == TypeSpecifier::FLOAT);
+            int offset = context.DeclareLocal(param.name, 4, is_float);
+
+            if (is_float) {
+                if (float_reg_idx >= 8) throw std::runtime_error("Too many float parameters");
+                stream << "fsw " << farg_regs[float_reg_idx++] << ", " << offset << "(s0)\n";
+            } else {
+                if (int_reg_idx >= 8) throw std::runtime_error("Too many int parameters");
+                stream << "sw " << arg_regs[int_reg_idx++] << ", " << offset << "(s0)\n";
             }
-            int offset = context.DeclareLocal(context.current_parameters[i]);
-            stream << "sw " << arg_regs[i] << ", " << offset << "(s0)" << std::endl;
         }
 
         if (compound_statement_ != nullptr) {
@@ -80,11 +92,11 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
         }
     }
 
-    stream << ".Lreturn_" << function_name << ":" << std::endl;
-    stream << "lw ra, " << frame_size - 4 << "(sp)" << std::endl;
-    stream << "lw s0, " << frame_size - 8 << "(sp)" << std::endl;
-    stream << "addi sp, sp, " << frame_size << std::endl;
-    stream << "ret" << std::endl;
+    stream << ".Lreturn_" << function_name << ":\n";
+    stream << "lw ra, " << frame_size - 4 << "(sp)\n";
+    stream << "lw s0, " << frame_size - 8 << "(sp)\n";
+    stream << "addi sp, sp, " << frame_size << "\n";
+    stream << "ret\n";
 }
 
 void FunctionDefinition::Print(std::ostream& stream) const {
@@ -96,14 +108,13 @@ void FunctionDefinition::Print(std::ostream& stream) const {
         parameters_->Print(stream);
     }
 
-    stream << ") {" << std::endl;
+    stream << ") {\n";
 
     if (compound_statement_ != nullptr) {
         compound_statement_->Print(stream);
     }
 
-    stream << "}" << std::endl;
+    stream << "}\n";
 }
 
 } // namespace ast
-

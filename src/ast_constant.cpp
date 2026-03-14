@@ -7,6 +7,7 @@ void IntConstant::EmitRISC(std::ostream& stream, Context& context) const {
     return;
   }
   stream << "li t0, " << value_ << std::endl;
+  context.is_float_expr = false;
 }
 
 void IntConstant::Print(std::ostream& stream) const {

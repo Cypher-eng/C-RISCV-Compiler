@@ -1,23 +1,25 @@
 #pragma once
 
 #include "ast_node.hpp"
+#include "ast_type_specifier.hpp"
+#include "ast_context.hpp"
 
 namespace ast {
 
 class ParameterList : public Node {
  private:
-  std::vector<std::string> parameters_;
+  std::vector<Context::ParamData> parameters_;
 
  public:
-  explicit ParameterList(std::string first_parameter) {
-    parameters_.push_back(std::move(first_parameter));
+  explicit ParameterList(TypeSpecifier type, std::string first_parameter) {
+    parameters_.push_back({type, std::move(first_parameter)});
   }
 
-  void AddParameter(std::string parameter) {
-    parameters_.push_back(std::move(parameter));
+  void AddParameter(TypeSpecifier type, std::string parameter) {
+    parameters_.push_back({type, std::move(parameter)});
   }
 
-  const std::vector<std::string>& GetParameters() const {
+  const std::vector<Context::ParamData>& GetParameters() const {
     return parameters_;
   }
 
@@ -26,4 +28,3 @@ class ParameterList : public Node {
 };
 
 }  // namespace ast
-

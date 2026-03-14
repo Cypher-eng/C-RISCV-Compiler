@@ -14,15 +14,28 @@ void Assignment::EmitRISC(std::ostream& stream, Context& context) const {
     expression_->EmitRISC(stream, context);
 
     try {
-      int offset = context.LookupLocal(identifier_);
-      stream << "sw t0, " << offset << "(s0)" << std::endl;
+      const auto& info = context.LookupLocalInfo(identifier_);
+
+      if (info.is_float) {
+        if (!context.is_float_expr) {
+          stream << "  fcvt.s.w ft0, t0\n";
+        }
+        stream << "  fsw ft0, " << info.offset << "(s0)\n";
+        context.is_float_expr = true;
+      } else {
+        if (context.is_float_expr) {
+          stream << "  fcvt.w.s t0, ft0, rtz\n";
+        }
+        stream << "  sw t0, " << info.offset << "(s0)\n";
+        context.is_float_expr = false;
+      }
       return;
     } catch (...) {
     }
 
     if (context.IsGlobal(identifier_)) {
-      stream << "la t1, " << identifier_ << std::endl;
-      stream << "sw t0, 0(t1)" << std::endl;
+      stream << "  la t1, " << identifier_ << "\n";
+      stream << "  sw t0, 0(t1)\n";
       return;
     }
 
@@ -35,8 +48,7 @@ void Assignment::Print(std::ostream& stream) const {
   if (expression_ != nullptr) {
     expression_->Print(stream);
   }
-  stream << ";" << std::endl;
+  stream << ";\n";
 }
 
-}  // namespace ast
-
+}

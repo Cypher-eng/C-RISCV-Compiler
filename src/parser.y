@@ -2,6 +2,7 @@
 
 %code requires {
     #include "ast.hpp"
+    #include "ast_float_constant.hpp"
     using namespace ast;
 
     extern int yylineno;
@@ -134,16 +135,18 @@ declaration_specifiers
 
 type_specifier
     : INT { $$ = TypeSpecifier::INT; }
-    | VOID { $$ = TypeSpecifier::INT; }
+    | VOID { $$ = TypeSpecifier::INT;  }
+    | FLOAT { $$ = TypeSpecifier::FLOAT; }
+    | DOUBLE { $$ = TypeSpecifier::DOUBLE; }
     ;
 
 declaration
     : type_specifier IDENTIFIER ';' {
-        $$ = new Declaration(std::move(*$2), nullptr);
+        $$ = new Declaration($1, std::move(*$2), nullptr);
         delete $2;
     }
     | type_specifier IDENTIFIER '=' expression ';' {
-        $$ = new Declaration(std::move(*$2), NodePtr($4));
+        $$ = new Declaration($1, std::move(*$2), NodePtr($4));
         delete $2;
     }
     | type_specifier IDENTIFIER '[' INT_CONSTANT ']' ';' {
@@ -151,11 +154,10 @@ declaration
         delete $2;
     }
     | type_specifier '*' IDENTIFIER ';' {
-        $$ = new Declaration(std::move(*$3), nullptr);
+        $$ = new Declaration($1, std::move(*$3), nullptr);
         delete $3;
     }
     ;
-
 statement
     : jump_statement { $$ = $1; }
     | compound_statement { $$ = $1; }
@@ -238,14 +240,14 @@ primary_expression
     : INT_CONSTANT {
         $$ = new IntConstant($1);
     }
+    | FLOAT_CONSTANT {
+        $$ = new FloatConstant($1);
+    }
     | IDENTIFIER {
         $$ = new Identifier(std::move(*$1));
         delete $1;
     }
     | array_access {
-        $$ = $1;
-    }
-    | pointer_dereference {
         $$ = $1;
     }
     | '(' expression ')' {
@@ -259,10 +261,28 @@ postfix_expression
         $$ = new FunctionCall(std::move(*$1), NodePtr($3));
         delete $1;
     }
+    | IDENTIFIER INC_OP {  //i++ -> i=i+1
+        $$ = new Assignment(*$1, NodePtr(new BinaryOp(BinaryOpType::Add, NodePtr(new Identifier(*$1)), NodePtr(new IntConstant(1)))));
+        delete $1;
+    }
+    | IDENTIFIER DEC_OP {  //i-- -> i=i-1
+        $$ = new Assignment(*$1, NodePtr(new BinaryOp(BinaryOpType::Sub, NodePtr(new Identifier(*$1)), NodePtr(new IntConstant(1)))));
+        delete $1;
+    }
     ;
 
 unary_expression
     : postfix_expression { $$ = $1; }
+    | INC_OP IDENTIFIER {
+        //  ++i ->i = i + 1
+        $$ = new Assignment(*$2, NodePtr(new BinaryOp(BinaryOpType::Add, NodePtr(new Identifier(*$2)), NodePtr(new IntConstant(1)))));
+        delete $2;
+    }
+    | DEC_OP IDENTIFIER {
+        // --i->i = i - 1
+        $$ = new Assignment(*$2, NodePtr(new BinaryOp(BinaryOpType::Sub, NodePtr(new Identifier(*$2)), NodePtr(new IntConstant(1)))));
+        delete $2;
+    }
     | '-' unary_expression %prec UMINUS {
         $$ = new BinaryOp(BinaryOpType::Sub,
                           NodePtr(new IntConstant(0)),
@@ -277,10 +297,6 @@ unary_expression
         $$ = new BinaryOp(BinaryOpType::BitwiseXor,
                           NodePtr($2),
                           NodePtr(new IntConstant(-1)));
-    }
-    | '&' IDENTIFIER {
-        $$ = new AddressOf(std::move(*$2));
-        delete $2;
     }
     ;
 
@@ -419,11 +435,11 @@ parameter_list_opt
 
 parameter_list
     : type_specifier IDENTIFIER {
-        $$ = new ParameterList(std::move(*$2));
+        $$ = new ParameterList($1, std::move(*$2));
         delete $2;
     }
     | parameter_list ',' type_specifier IDENTIFIER {
-        static_cast<ParameterList*>($1)->AddParameter(std::move(*$4));
+        static_cast<ParameterList*>($1)->AddParameter($3, std::move(*$4));
         delete $4;
         $$ = $1;
     }

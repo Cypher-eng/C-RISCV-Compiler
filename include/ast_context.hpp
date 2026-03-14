@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "ast_type_specifier.hpp"
 
 namespace ast {
 
@@ -17,7 +18,8 @@ struct LocalInfo {
   int offset = 0;
   int bytes = 4;
   LocalKind kind = LocalKind::Scalar;
-  int array_size = 0;
+  int array_size= 0;
+  bool is_float= false;
 };
 
 enum class GlobalKind {
@@ -32,15 +34,21 @@ struct GlobalInfo {
 
 class Context {
  public:
-  int label_count = 0;
+  int label_count= 0;
 
   int next_local_offset = -8;
-  int current_frame_size = 0;
+  int current_frame_size= 0;
   int max_frame_size = 0;
+  bool is_float_expr = false;
 
   bool collect_only = false;
   std::string current_function_name;
-  std::vector<std::string> current_parameters;
+
+  struct ParamData {
+      TypeSpecifier type;
+      std::string name;
+  };
+  std::vector<ParamData> current_parameters;
 
   void ResetFunction() {
     next_local_offset = -8;
@@ -73,8 +81,8 @@ class Context {
     current_frame_size -= bytes;
   }
 
-  int DeclareLocal(const std::string& name, int bytes = 4) {
-    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0);
+  int DeclareLocal(const std::string& name, int bytes = 4, bool is_float = false) {
+    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0, is_float);
   }
 
   int DeclarePointer(const std::string& name) {
@@ -196,6 +204,10 @@ class Context {
     return loop_break_labels.back();
   }
 
+  bool IsFloatVar(const std::string& name) const {
+    return LookupLocalInfo(name).is_float;
+  }
+
   std::string CurrentContinueLabel() const {
     if (loop_continue_labels.empty()) {
       throw std::runtime_error("continue used outside loop");
@@ -205,7 +217,7 @@ class Context {
   }
 
  private:
-  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind, int array_size) {
+  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind, int array_size,bool is_float = false) {
     if (scopes.empty()) {
       EnterScope();
     }
@@ -226,6 +238,7 @@ class Context {
     info.bytes = bytes;
     info.kind = kind;
     info.array_size = array_size;
+    info.is_float = is_float;
 
     scopes.back()[name] = info;
     scope_stack_size.back() += bytes;

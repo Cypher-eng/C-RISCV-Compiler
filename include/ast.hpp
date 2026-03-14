@@ -33,5 +33,6 @@
 #include "ast_address_of.hpp"
 #include "ast_dereference.hpp"
 #include "ast_pointer_assignment.hpp"
+#include "ast_float_constant.hpp"
 
 ast::NodePtr ParseAST(std::string file_name);

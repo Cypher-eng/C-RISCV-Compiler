@@ -13,8 +13,15 @@ class ArrayDeclaration : public Node {
   ArrayDeclaration(std::string identifier, int size)
       : identifier_(std::move(identifier)), size_(size) {}
 
-  void EmitRISC(std::ostream& stream, Context& context) const override;
-  void Print(std::ostream& stream) const override;
+  void EmitRISC(std::ostream& stream, Context& context) const override {
+      context.DeclareArray(identifier_, size_);
+
+      (void)stream;
+  }
+
+  void Print(std::ostream& stream) const override {
+      (void)stream;
+  }
 };
 
 }  // namespace ast

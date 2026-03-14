@@ -12,12 +12,17 @@ void ReturnStatement::EmitRISC(std::ostream& stream, Context& context) const {
 
   if (expression_ != nullptr) {
     expression_->EmitRISC(stream, context);
-    stream << "mv a0, t0" << std::endl;
+
+    if (context.is_float_expr) {
+      stream << "  fmv.s fa0, ft0\n";
+    } else {
+      stream << "  mv a0, t0\n";
+    }
   } else {
-    stream << "li a0, 0" << std::endl;
+    stream << "  li a0, 0\n";
   }
 
-  stream << "j .Lreturn_" << context.current_function_name << std::endl;
+  stream << "  j .Lreturn_" << context.current_function_name << "\n";
 }
 
 void ReturnStatement::Print(std::ostream& stream) const {
@@ -26,7 +31,7 @@ void ReturnStatement::Print(std::ostream& stream) const {
     stream << " ";
     expression_->Print(stream);
   }
-  stream << ";" << std::endl;
+  stream << ";\n";
 }
 
 }  // namespace ast

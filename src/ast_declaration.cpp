@@ -3,7 +3,8 @@
 namespace ast {
 
 void Declaration::EmitRISC(std::ostream& stream, Context& context) const {
-    int offset = context.DeclareLocal(identifier_);
+    bool is_float = (type_ == TypeSpecifier::FLOAT);
+    int offset = context.DeclareLocal(identifier_, 4, is_float);
 
     if (context.collect_only) {
         if (initializer_ != nullptr) {
@@ -14,19 +15,22 @@ void Declaration::EmitRISC(std::ostream& stream, Context& context) const {
 
     if (initializer_ != nullptr) {
         initializer_->EmitRISC(stream, context);
-        stream << "sw t0, " << offset << "(s0)" << std::endl;
+
+        if (is_float) {
+            stream << "  fsw ft0, " << offset << "(s0)\n";
+        } else {
+            stream << "  sw t0, " << offset << "(s0)\n";
+        }
     }
 }
 
 void Declaration::Print(std::ostream& stream) const {
-    stream << "int " << identifier_;
+    stream << type_ << " " << identifier_;
     if (initializer_ != nullptr) {
         stream << " = ";
         initializer_->Print(stream);
     }
-    stream << ";" << std::endl;
+    stream << ";\n";
 }
 
 } // namespace ast
-
-

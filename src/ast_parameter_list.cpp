@@ -8,7 +8,7 @@ void ParameterList::EmitRISC(std::ostream&, Context& context) const {
 
 void ParameterList::Print(std::ostream& stream) const {
     for (std::size_t i = 0; i < parameters_.size(); ++i) {
-        stream << "int " << parameters_[i];
+        stream << parameters_[i].type << " " << parameters_[i].name;
         if (i + 1 < parameters_.size()) {
             stream << ", ";
         }
@@ -16,4 +16,3 @@ void ParameterList::Print(std::ostream& stream) const {
 }
 
 } // namespace ast
-
