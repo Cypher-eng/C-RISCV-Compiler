@@ -20,6 +20,7 @@ struct LocalInfo {
   LocalKind kind = LocalKind::Scalar;
   int array_size= 0;
   bool is_float= false;
+  bool is_double= false;
 };
 
 enum class GlobalKind {
@@ -40,6 +41,7 @@ class Context {
   int current_frame_size= 0;
   int max_frame_size = 0;
   bool is_float_expr = false;
+  bool is_double_expr = false;
 
   bool collect_only = false;
   std::string current_function_name;
@@ -70,7 +72,7 @@ class Context {
 
   void ExitScope() {
     if (scopes.empty()) {
-      throw std::runtime_error("ExitScope on empty scope stack");
+      throw std::runtime_error("ExitScope error");
     }
 
     int bytes = scope_stack_size.back();
@@ -81,8 +83,8 @@ class Context {
     current_frame_size -= bytes;
   }
 
-  int DeclareLocal(const std::string& name, int bytes = 4, bool is_float = false) {
-    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0, is_float);
+  int DeclareLocal(const std::string& name, int bytes = 4, bool is_float = false, bool is_double = false) {
+    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0, is_float, is_double);
   }
 
   int DeclarePointer(const std::string& name) {
@@ -91,7 +93,7 @@ class Context {
 
   int DeclareArray(const std::string& name, int size) {
     if (size <= 0) {
-      throw std::runtime_error("array size must be positive: " + name);
+      throw std::runtime_error("array size error");
     }
     return DeclareLocalWithKind(name, size * 4, LocalKind::Array, size);
   }
@@ -107,7 +109,7 @@ class Context {
         return it->second;
       }
     }
-    throw std::runtime_error("unknown local identifier: " + name);
+    throw std::runtime_error("unknown local identifier");
   }
 
   bool IsLocalArray(const std::string& name) const {
@@ -130,7 +132,7 @@ class Context {
 
   void DeclareGlobalScalar(const std::string& name) {
     if (globals.find(name) != globals.end()) {
-      throw std::runtime_error("redeclaration of global: " + name);
+      throw std::runtime_error("redeclaration");
     }
     GlobalInfo info;
     info.kind = GlobalKind::Scalar;
@@ -140,7 +142,7 @@ class Context {
 
   void DeclareGlobalArray(const std::string& name, int size) {
     if (globals.find(name) != globals.end()) {
-      throw std::runtime_error("redeclaration of global: " + name);
+      throw std::runtime_error("redeclaration");
     }
     GlobalInfo info;
     info.kind = GlobalKind::Array;
@@ -172,7 +174,6 @@ class Context {
     if (max_frame_size == 0) {
       return 0;
     }
-
     int remainder = max_frame_size % 16;
     return (remainder == 0) ? max_frame_size : max_frame_size + (16 - remainder);
   }
@@ -181,26 +182,23 @@ class Context {
     return ".L" + std::to_string(label_count++);
   }
 
-  void EnterLoop(const std::string& break_label,
-                 const std::string& continue_label) {
+  void EnterLoop(const std::string& break_label, const std::string& continue_label) {
     loop_break_labels.push_back(break_label);
     loop_continue_labels.push_back(continue_label);
   }
 
   void ExitLoop() {
     if (loop_break_labels.empty() || loop_continue_labels.empty()) {
-      throw std::runtime_error("ExitLoop on empty loop stack");
+      throw std::runtime_error("ExitLoop error");
     }
-
     loop_break_labels.pop_back();
     loop_continue_labels.pop_back();
   }
 
   std::string CurrentBreakLabel() const {
     if (loop_break_labels.empty()) {
-      throw std::runtime_error("break used outside loop");
+      throw std::runtime_error("break error");
     }
-
     return loop_break_labels.back();
   }
 
@@ -210,20 +208,18 @@ class Context {
 
   std::string CurrentContinueLabel() const {
     if (loop_continue_labels.empty()) {
-      throw std::runtime_error("continue used outside loop");
+      throw std::runtime_error("continue error");
     }
-
     return loop_continue_labels.back();
   }
 
  private:
-  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind, int array_size,bool is_float = false) {
+  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind, int array_size,bool is_float = false, bool is_double = false) {
     if (scopes.empty()) {
       EnterScope();
     }
-
     if (scopes.back().find(name) != scopes.back().end()) {
-      throw std::runtime_error("redeclaration of local: " + name);
+      throw std::runtime_error("redeclaration");
     }
 
     next_local_offset -= bytes;
@@ -239,6 +235,7 @@ class Context {
     info.kind = kind;
     info.array_size = array_size;
     info.is_float = is_float;
+    info.is_double = is_double;
 
     scopes.back()[name] = info;
     scope_stack_size.back() += bytes;
@@ -247,11 +244,9 @@ class Context {
 
   std::vector<std::unordered_map<std::string, LocalInfo>> scopes;
   std::vector<int> scope_stack_size;
-
   std::unordered_map<std::string, GlobalInfo> globals;
-
   std::vector<std::string> loop_break_labels;
   std::vector<std::string> loop_continue_labels;
 };
 
-}  // namespace ast
+}

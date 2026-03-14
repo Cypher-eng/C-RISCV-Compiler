@@ -13,7 +13,9 @@ void ReturnStatement::EmitRISC(std::ostream& stream, Context& context) const {
   if (expression_ != nullptr) {
     expression_->EmitRISC(stream, context);
 
-    if (context.is_float_expr) {
+    if (context.is_double_expr) {
+      stream << "  fmv.d fa0, ft0\n";
+    } else if (context.is_float_expr) {
       stream << "  fmv.s fa0, ft0\n";
     } else {
       stream << "  mv a0, t0\n";
@@ -26,12 +28,7 @@ void ReturnStatement::EmitRISC(std::ostream& stream, Context& context) const {
 }
 
 void ReturnStatement::Print(std::ostream& stream) const {
-  stream << "return";
-  if (expression_ != nullptr) {
-    stream << " ";
-    expression_->Print(stream);
-  }
-  stream << ";\n";
+  stream << "return;\n";
 }
 
-}  // namespace ast
+}

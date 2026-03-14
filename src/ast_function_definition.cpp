@@ -29,7 +29,9 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
         context.EnterScope();
         for (const auto& param : context.current_parameters) {
             bool is_float = (param.type == TypeSpecifier::FLOAT);
-            context.DeclareLocal(param.name, 4, is_float);
+            bool is_double = (param.type == TypeSpecifier::DOUBLE);
+            int bytes = is_double ? 8 : 4;
+            context.DeclareLocal(param.name, bytes, is_float, is_double);
         }
         if (compound_statement_ != nullptr) {
             compound_statement_->EmitRISC(dummy, context);
@@ -48,10 +50,10 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
     stream << ".globl " << function_name << "\n";
     stream << function_name << ":\n";
 
-    stream << "addi sp, sp, -" << frame_size << "\n";
-    stream << "sw ra, " << frame_size - 4 << "(sp)\n";
-    stream << "sw s0, " << frame_size - 8 << "(sp)\n";
-    stream << "addi s0, sp, " << frame_size << "\n";
+    stream << "  addi sp, sp, -" << frame_size << "\n";
+    stream << "  sw ra, " << frame_size - 4 << "(sp)\n";
+    stream << "  sw s0, " << frame_size - 8 << "(sp)\n";
+    stream << "  addi s0, sp, " << frame_size << "\n";
 
     context.ResetFunction();
     context.current_function_name = function_name;
@@ -70,14 +72,19 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
         for (std::size_t i = 0; i < context.current_parameters.size(); ++i) {
             const auto& param = context.current_parameters[i];
             bool is_float = (param.type == TypeSpecifier::FLOAT);
-            int offset = context.DeclareLocal(param.name, 4, is_float);
+            bool is_double = (param.type == TypeSpecifier::DOUBLE);
+            int bytes = is_double ? 8 : 4;
+            int offset = context.DeclareLocal(param.name, bytes, is_float, is_double);
 
-            if (is_float) {
-                if (float_reg_idx >= 8) throw std::runtime_error("Too many float parameters");
-                stream << "fsw " << farg_regs[float_reg_idx++] << ", " << offset << "(s0)\n";
+            if (is_double) {
+                if (float_reg_idx >= 8) throw std::runtime_error("error");
+                stream << "  fsd " << farg_regs[float_reg_idx++] << ", " << offset << "(s0)\n";
+            } else if (is_float) {
+                if (float_reg_idx >= 8) throw std::runtime_error("error");
+                stream << "  fsw " << farg_regs[float_reg_idx++] << ", " << offset << "(s0)\n";
             } else {
-                if (int_reg_idx >= 8) throw std::runtime_error("Too many int parameters");
-                stream << "sw " << arg_regs[int_reg_idx++] << ", " << offset << "(s0)\n";
+                if (int_reg_idx >= 8) throw std::runtime_error("error");
+                stream << "  sw " << arg_regs[int_reg_idx++] << ", " << offset << "(s0)\n";
             }
         }
 
@@ -93,10 +100,10 @@ void FunctionDefinition::EmitRISC(std::ostream& stream, Context& context) const 
     }
 
     stream << ".Lreturn_" << function_name << ":\n";
-    stream << "lw ra, " << frame_size - 4 << "(sp)\n";
-    stream << "lw s0, " << frame_size - 8 << "(sp)\n";
-    stream << "addi sp, sp, " << frame_size << "\n";
-    stream << "ret\n";
+    stream << "  lw ra, " << frame_size - 4 << "(sp)\n";
+    stream << "  lw s0, " << frame_size - 8 << "(sp)\n";
+    stream << "  addi sp, sp, " << frame_size << "\n";
+    stream << "  ret\n";
 }
 
 void FunctionDefinition::Print(std::ostream& stream) const {
@@ -117,4 +124,4 @@ void FunctionDefinition::Print(std::ostream& stream) const {
     stream << "}\n";
 }
 
-} // namespace ast
+}
