@@ -7,6 +7,29 @@
 
 namespace ast {
 
+enum class LocalKind {
+  Scalar,
+  Pointer,
+  Array
+};
+
+struct LocalInfo {
+  int offset = 0;
+  int bytes = 4;
+  LocalKind kind = LocalKind::Scalar;
+  int array_size = 0;
+};
+
+enum class GlobalKind {
+  Scalar,
+  Array
+};
+
+struct GlobalInfo {
+  GlobalKind kind = GlobalKind::Scalar;
+  int array_size = 0;
+};
+
 class Context {
  public:
   int label_count = 0;
@@ -18,8 +41,6 @@ class Context {
   bool collect_only = false;
   std::string current_function_name;
   std::vector<std::string> current_parameters;
-
-  std::unordered_map<std::string, int> globals;
 
   void ResetFunction() {
     next_local_offset = -8;
@@ -53,27 +74,25 @@ class Context {
   }
 
   int DeclareLocal(const std::string& name, int bytes = 4) {
-    if (scopes.empty()) {
-      EnterScope();
+    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0);
+  }
+
+  int DeclarePointer(const std::string& name) {
+    return DeclareLocalWithKind(name, 4, LocalKind::Pointer, 0);
+  }
+
+  int DeclareArray(const std::string& name, int size) {
+    if (size <= 0) {
+      throw std::runtime_error("array size must be positive: " + name);
     }
-
-    if (scopes.back().find(name) != scopes.back().end()) {
-      throw std::runtime_error("redeclaration of local: " + name);
-    }
-
-    next_local_offset -= bytes;
-    current_frame_size += bytes;
-
-    if (current_frame_size > max_frame_size) {
-      max_frame_size = current_frame_size;
-    }
-
-    scopes.back()[name] = next_local_offset;
-    scope_stack_size.back() += bytes;
-    return next_local_offset;
+    return DeclareLocalWithKind(name, size * 4, LocalKind::Array, size);
   }
 
   int LookupLocal(const std::string& name) const {
+    return LookupLocalInfo(name).offset;
+  }
+
+  const LocalInfo& LookupLocalInfo(const std::string& name) const {
     for (int i = static_cast<int>(scopes.size()) - 1; i >= 0; --i) {
       auto it = scopes[i].find(name);
       if (it != scopes[i].end()) {
@@ -83,19 +102,62 @@ class Context {
     throw std::runtime_error("unknown local identifier: " + name);
   }
 
+  bool IsLocalArray(const std::string& name) const {
+    return LookupLocalInfo(name).kind == LocalKind::Array;
+  }
+
+  bool IsLocalPointer(const std::string& name) const {
+    return LookupLocalInfo(name).kind == LocalKind::Pointer;
+  }
+
+  bool IsLocalScalar(const std::string& name) const {
+    return LookupLocalInfo(name).kind == LocalKind::Scalar;
+  }
+
   void DeclareGlobal(const std::string& name, int init_value = 0, bool has_initializer = false) {
     (void)init_value;
     (void)has_initializer;
+    DeclareGlobalScalar(name);
+  }
 
+  void DeclareGlobalScalar(const std::string& name) {
     if (globals.find(name) != globals.end()) {
       throw std::runtime_error("redeclaration of global: " + name);
     }
+    GlobalInfo info;
+    info.kind = GlobalKind::Scalar;
+    info.array_size = 0;
+    globals[name] = info;
+  }
 
-    globals[name] = 1;
+  void DeclareGlobalArray(const std::string& name, int size) {
+    if (globals.find(name) != globals.end()) {
+      throw std::runtime_error("redeclaration of global: " + name);
+    }
+    GlobalInfo info;
+    info.kind = GlobalKind::Array;
+    info.array_size = size;
+    globals[name] = info;
   }
 
   bool IsGlobal(const std::string& name) const {
     return globals.find(name) != globals.end();
+  }
+
+  bool IsGlobalArray(const std::string& name) const {
+    auto it = globals.find(name);
+    if (it == globals.end()) {
+      return false;
+    }
+    return it->second.kind == GlobalKind::Array;
+  }
+
+  bool IsGlobalScalar(const std::string& name) const {
+    auto it = globals.find(name);
+    if (it == globals.end()) {
+      return false;
+    }
+    return it->second.kind == GlobalKind::Scalar;
   }
 
   int GetAlignedStackSize() const {
@@ -143,12 +205,40 @@ class Context {
   }
 
  private:
-  std::vector<std::unordered_map<std::string, int>> scopes;
+  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind, int array_size) {
+    if (scopes.empty()) {
+      EnterScope();
+    }
+
+    if (scopes.back().find(name) != scopes.back().end()) {
+      throw std::runtime_error("redeclaration of local: " + name);
+    }
+
+    next_local_offset -= bytes;
+    current_frame_size += bytes;
+
+    if (current_frame_size > max_frame_size) {
+      max_frame_size = current_frame_size;
+    }
+
+    LocalInfo info;
+    info.offset = next_local_offset;
+    info.bytes = bytes;
+    info.kind = kind;
+    info.array_size = array_size;
+
+    scopes.back()[name] = info;
+    scope_stack_size.back() += bytes;
+    return next_local_offset;
+  }
+
+  std::vector<std::unordered_map<std::string, LocalInfo>> scopes;
   std::vector<int> scope_stack_size;
+
+  std::unordered_map<std::string, GlobalInfo> globals;
 
   std::vector<std::string> loop_break_labels;
   std::vector<std::string> loop_continue_labels;
 };
 
 }  // namespace ast
-

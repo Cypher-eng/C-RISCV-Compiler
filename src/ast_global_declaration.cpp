@@ -7,7 +7,7 @@ namespace ast {
 
 void GlobalDeclaration::EmitRISC(std::ostream& stream, Context& context) const {
   if (!context.IsGlobal(identifier_)) {
-    context.DeclareGlobal(identifier_);
+    context.DeclareGlobalScalar(identifier_);
   }
 
   if (context.collect_only) {

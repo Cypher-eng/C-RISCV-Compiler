@@ -1,14 +1,27 @@
-#include "ast_array_declaration.hpp"
+#include "ast_global_array_declaration.hpp"
 
 namespace ast {
 
-void ArrayDeclaration::EmitRISC(std::ostream&, Context& context) const {
-  context.DeclareLocal(identifier_, size_ * 4);
+void GlobalArrayDeclaration::EmitRISC(std::ostream& stream, Context& context) const {
+  if (!context.IsGlobal(identifier_)) {
+    context.DeclareGlobalArray(identifier_, size_);
+  }
+
+  if (context.collect_only) {
+    return;
+  }
+
+  stream << ".data" << std::endl;
+  stream << ".globl " << identifier_ << std::endl;
+  stream << identifier_ << ":" << std::endl;
+
+  for (int i = 0; i < size_; ++i) {
+    stream << ".word 0" << std::endl;
+  }
 }
 
-void ArrayDeclaration::Print(std::ostream& stream) const {
+void GlobalArrayDeclaration::Print(std::ostream& stream) const {
   stream << "int " << identifier_ << "[" << size_ << "];" << std::endl;
 }
 
 }  // namespace ast
-

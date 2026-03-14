@@ -8,13 +8,22 @@ void Identifier::EmitRISC(std::ostream& stream, Context& context) const {
   }
 
   try {
-    int offset = context.LookupLocal(identifier_);
-    stream << "lw t0, " << offset << "(s0)" << std::endl;
+    const auto& info = context.LookupLocalInfo(identifier_);
+    if (info.kind == LocalKind::Array) {
+      stream << "addi t0, s0, " << info.offset << std::endl;
+      return;
+    }
+    stream << "lw t0, " << info.offset << "(s0)" << std::endl;
     return;
   } catch (...) {
   }
 
-  if (context.IsGlobal(identifier_)) {
+  if (context.IsGlobalArray(identifier_)) {
+    stream << "la t0, " << identifier_ << std::endl;
+    return;
+  }
+
+  if (context.IsGlobalScalar(identifier_)) {
     stream << "la t1, " << identifier_ << std::endl;
     stream << "lw t0, 0(t1)" << std::endl;
     return;
@@ -28,4 +37,3 @@ void Identifier::Print(std::ostream& stream) const {
 }
 
 }  // namespace ast
-
