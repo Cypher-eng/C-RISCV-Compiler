@@ -11,7 +11,7 @@ class Context {
  public:
   int label_count = 0;
 
-  int next_local_offset = 0;
+  int next_local_offset = -8;
   int current_frame_size = 0;
   int max_frame_size = 0;
 
@@ -22,7 +22,7 @@ class Context {
   std::unordered_map<std::string, int> globals;
 
   void ResetFunction() {
-    next_local_offset = 0;
+    next_local_offset = -8;
     current_frame_size = 0;
     max_frame_size = 0;
     collect_only = false;
