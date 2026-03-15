@@ -4,41 +4,37 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include "ast_type_specifier.hpp"
 
 namespace ast {
 
-enum class LocalKind {
-  Scalar,
-  Pointer,
-  Array
-};
+enum class LocalKind { Scalar, Pointer, Array };
 
 struct LocalInfo {
   int offset = 0;
   int bytes = 4;
   LocalKind kind = LocalKind::Scalar;
-  int array_size= 0;
-  bool is_float= false;
-  bool is_double= false;
+  int array_size = 0;
+  bool is_float = false;
+  bool is_double = false;
 };
 
-enum class GlobalKind {
-  Scalar,
-  Array
-};
+enum class GlobalKind { Scalar, Array };
 
 struct GlobalInfo {
   GlobalKind kind = GlobalKind::Scalar;
   int array_size = 0;
+  int bytes = 4;
+  TypeSpecifier type = TypeSpecifier::INT;
 };
 
 class Context {
  public:
-  int label_count= 0;
+  int label_count = 0;
 
   int next_local_offset = -8;
-  int current_frame_size= 0;
+  int current_frame_size = 0;
   int max_frame_size = 0;
   bool is_float_expr = false;
   bool is_double_expr = false;
@@ -47,11 +43,12 @@ class Context {
   std::string current_function_name;
 
   struct ParamData {
-      TypeSpecifier type;
-      std::string name;
+    TypeSpecifier type;
+    std::string name;
+    bool is_pointer = false;
   };
-  std::vector<ParamData> current_parameters;
 
+  std::vector<ParamData> current_parameters;
   void ResetFunction() {
     next_local_offset = -8;
     current_frame_size = 0;
@@ -83,8 +80,10 @@ class Context {
     current_frame_size -= bytes;
   }
 
-  int DeclareLocal(const std::string& name, int bytes = 4, bool is_float = false, bool is_double = false) {
-    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0, is_float, is_double);
+  int DeclareLocal(const std::string& name, int bytes = 4,
+                   bool is_float = false, bool is_double = false) {
+    return DeclareLocalWithKind(name, bytes, LocalKind::Scalar, 0, is_float,
+                                is_double);
   }
 
   int DeclarePointer(const std::string& name) {
@@ -124,30 +123,45 @@ class Context {
     return LookupLocalInfo(name).kind == LocalKind::Scalar;
   }
 
-  void DeclareGlobal(const std::string& name, int init_value = 0, bool has_initializer = false) {
+  void DeclareGlobal(const std::string& name, int init_value = 0,
+                     bool has_initializer = false) {
     (void)init_value;
     (void)has_initializer;
     DeclareGlobalScalar(name);
   }
 
-  void DeclareGlobalScalar(const std::string& name) {
+  void DeclareGlobalScalar(const std::string& name, int bytes = 4,
+                           TypeSpecifier type = TypeSpecifier::INT) {
     if (globals.find(name) != globals.end()) {
       throw std::runtime_error("redeclaration");
     }
     GlobalInfo info;
     info.kind = GlobalKind::Scalar;
     info.array_size = 0;
+    info.bytes = bytes;
+    info.type = type;
     globals[name] = info;
   }
 
-  void DeclareGlobalArray(const std::string& name, int size) {
+  void DeclareGlobalArray(const std::string& name, int size, int elem_bytes = 4,
+                          TypeSpecifier type = TypeSpecifier::INT) {
     if (globals.find(name) != globals.end()) {
       throw std::runtime_error("redeclaration");
     }
     GlobalInfo info;
     info.kind = GlobalKind::Array;
     info.array_size = size;
+    info.bytes = elem_bytes * size;
+    info.type = type;
     globals[name] = info;
+  }
+
+  const GlobalInfo& LookupGlobalInfo(const std::string& name) const {
+    auto it = globals.find(name);
+    if (it == globals.end()) {
+      throw std::runtime_error("unknown global identifier");
+    }
+    return it->second;
   }
 
   bool IsGlobal(const std::string& name) const {
@@ -175,14 +189,14 @@ class Context {
       return 0;
     }
     int remainder = max_frame_size % 16;
-    return (remainder == 0) ? max_frame_size : max_frame_size + (16 - remainder);
+    return (remainder == 0) ? max_frame_size
+                            : max_frame_size + (16 - remainder);
   }
 
-  std::string NewLabel() {
-    return ".L" + std::to_string(label_count++);
-  }
+  std::string NewLabel() { return ".L" + std::to_string(label_count++); }
 
-  void EnterLoop(const std::string& break_label, const std::string& continue_label) {
+  void EnterLoop(const std::string& break_label,
+                 const std::string& continue_label) {
     loop_break_labels.push_back(break_label);
     loop_continue_labels.push_back(continue_label);
   }
@@ -214,7 +228,9 @@ class Context {
   }
 
  private:
-  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind, int array_size,bool is_float = false, bool is_double = false) {
+  int DeclareLocalWithKind(const std::string& name, int bytes, LocalKind kind,
+                           int array_size, bool is_float = false,
+                           bool is_double = false) {
     if (scopes.empty()) {
       EnterScope();
     }
@@ -249,4 +265,4 @@ class Context {
   std::vector<std::string> loop_continue_labels;
 };
 
-}
+}  // namespace ast

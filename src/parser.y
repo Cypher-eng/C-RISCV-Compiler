@@ -1,8 +1,7 @@
-// Adapted from: https://www.lysator.liu.se/c/ANSI-C-grammar-y.html
-
 %code requires {
     #include "ast.hpp"
     #include "ast_float_constant.hpp"
+    #include "typedef_table.hpp"
     using namespace ast;
 
     extern int yylineno;
@@ -28,26 +27,26 @@
   yytokentype token;
 }
 
-%token <string> IDENTIFIER
+%token <string> IDENTIFIER TYPE_NAME
 %token <number_int> INT_CONSTANT
 %token <number_float> FLOAT_CONSTANT
 %token <string> STRING_LITERAL
 
 %token PTR_OP INC_OP DEC_OP LEFT_OP RIGHT_OP LE_OP GE_OP EQ_OP NE_OP AND_OP OR_OP
 %token MUL_ASSIGN DIV_ASSIGN MOD_ASSIGN ADD_ASSIGN SUB_ASSIGN LEFT_ASSIGN RIGHT_ASSIGN AND_ASSIGN XOR_ASSIGN OR_ASSIGN
-%token TYPE_NAME TYPEDEF EXTERN STATIC AUTO REGISTER SIZEOF
+%token TYPEDEF EXTERN STATIC AUTO REGISTER SIZEOF
 %token CHAR SHORT INT LONG SIGNED UNSIGNED FLOAT DOUBLE CONST VOLATILE VOID
 %token STRUCT UNION ENUM ELLIPSIS
 %token CASE DEFAULT IF ELSE SWITCH WHILE DO FOR GOTO CONTINUE BREAK RETURN
 %token UNKNOWN
 
 %type <node_list> translation_unit block_item_list
-%type <node> external_declaration function_definition function_declaration global_declaration
+%type <node> external_declaration function_definition function_declaration global_declaration typedef_declaration
 %type <node> statement compound_statement jump_statement declaration block_item
 %type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
 %type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
-%type <node> postfix_expression primary_expression array_access
+%type <node> postfix_expression primary_expression array_access sizeof_expression
 %type <node> pointer_dereference
 %type <node> expression_opt for_init_opt
 %type <node> parameter_list parameter_list_opt argument_expression_list argument_expression_list_opt
@@ -88,6 +87,7 @@ external_declaration
     : function_definition { $$ = $1; }
     | function_declaration { $$ = $1; }
     | global_declaration { $$ = $1; }
+    | typedef_declaration { $$ = $1; }
     ;
 
 function_definition
@@ -115,16 +115,24 @@ function_declaration
 
 global_declaration
     : type_specifier IDENTIFIER ';' {
-        $$ = new GlobalDeclaration(std::move(*$2), nullptr);
+        $$ = new GlobalDeclaration($1, std::move(*$2), nullptr);
         delete $2;
     }
     | type_specifier IDENTIFIER '=' INT_CONSTANT ';' {
-        $$ = new GlobalDeclaration(std::move(*$2), NodePtr(new IntConstant($4)));
+        $$ = new GlobalDeclaration($1, std::move(*$2), NodePtr(new IntConstant($4)));
         delete $2;
     }
     | type_specifier IDENTIFIER '[' INT_CONSTANT ']' ';' {
         $$ = new GlobalArrayDeclaration(std::move(*$2), $4);
         delete $2;
+    }
+    ;
+
+typedef_declaration
+    : TYPEDEF type_specifier IDENTIFIER ';' {
+        AddTypedefName(*$3, $2);
+        $$ = new TypedefDeclaration($2, std::move(*$3));
+        delete $3;
     }
     ;
 
@@ -134,10 +142,15 @@ declaration_specifiers
     ;
 
 type_specifier
-    : INT { $$ = TypeSpecifier::INT; }
-    | VOID { $$ = TypeSpecifier::INT;  }
+    : CHAR { $$ = TypeSpecifier::CHAR; }
+    | INT { $$ = TypeSpecifier::INT; }
+    | VOID { $$ = TypeSpecifier::VOID; }
     | FLOAT { $$ = TypeSpecifier::FLOAT; }
     | DOUBLE { $$ = TypeSpecifier::DOUBLE; }
+    | TYPE_NAME {
+        $$ = GetTypedefType(*$1);
+        delete $1;
+    }
     ;
 
 declaration
@@ -154,10 +167,15 @@ declaration
         delete $2;
     }
     | type_specifier '*' IDENTIFIER ';' {
-        $$ = new Declaration($1, std::move(*$3), nullptr);
+        $$ = new Declaration($1, std::move(*$3), nullptr, true);
+        delete $3;
+    }
+    | type_specifier '*' IDENTIFIER '=' expression ';' {
+        $$ = new Declaration($1, std::move(*$3), NodePtr($5), true);
         delete $3;
     }
     ;
+
 statement
     : jump_statement { $$ = $1; }
     | compound_statement { $$ = $1; }
@@ -195,6 +213,7 @@ compound_statement
 block_item
     : statement { $$ = $1; }
     | declaration { $$ = $1; }
+    | typedef_declaration { $$ = $1; }
     ;
 
 block_item_list
@@ -227,12 +246,26 @@ pointer_dereference
         $$ = new Dereference(std::move(*$2));
         delete $2;
     }
+    | '*' '(' IDENTIFIER '+' expression ')' {
+        $$ = new ArrayAccess(std::move(*$3), NodePtr($5));
+        delete $3;
+    }
     ;
 
 array_access
     : IDENTIFIER '[' expression ']' {
         $$ = new ArrayAccess(std::move(*$1), NodePtr($3));
         delete $1;
+    }
+    ;
+
+sizeof_expression
+    : SIZEOF '(' type_specifier ')' {
+        $$ = new SizeOfType($3);
+    }
+    | SIZEOF '(' IDENTIFIER ')' {
+        $$ = new SizeOfIdentifier(std::move(*$3));
+        delete $3;
     }
     ;
 
@@ -250,6 +283,12 @@ primary_expression
     | array_access {
         $$ = $1;
     }
+    | pointer_dereference {
+        $$ = $1;
+    }
+    | sizeof_expression {
+        $$ = $1;
+    }
     | '(' expression ')' {
         $$ = $2;
     }
@@ -261,11 +300,11 @@ postfix_expression
         $$ = new FunctionCall(std::move(*$1), NodePtr($3));
         delete $1;
     }
-    | IDENTIFIER INC_OP {  //i++ -> i=i+1
+    | IDENTIFIER INC_OP {
         $$ = new Assignment(*$1, NodePtr(new BinaryOp(BinaryOpType::Add, NodePtr(new Identifier(*$1)), NodePtr(new IntConstant(1)))));
         delete $1;
     }
-    | IDENTIFIER DEC_OP {  //i-- -> i=i-1
+    | IDENTIFIER DEC_OP {
         $$ = new Assignment(*$1, NodePtr(new BinaryOp(BinaryOpType::Sub, NodePtr(new Identifier(*$1)), NodePtr(new IntConstant(1)))));
         delete $1;
     }
@@ -274,12 +313,10 @@ postfix_expression
 unary_expression
     : postfix_expression { $$ = $1; }
     | INC_OP IDENTIFIER {
-        //  ++i ->i = i + 1
         $$ = new Assignment(*$2, NodePtr(new BinaryOp(BinaryOpType::Add, NodePtr(new Identifier(*$2)), NodePtr(new IntConstant(1)))));
         delete $2;
     }
     | DEC_OP IDENTIFIER {
-        // --i->i = i - 1
         $$ = new Assignment(*$2, NodePtr(new BinaryOp(BinaryOpType::Sub, NodePtr(new Identifier(*$2)), NodePtr(new IntConstant(1)))));
         delete $2;
     }
@@ -297,6 +334,10 @@ unary_expression
         $$ = new BinaryOp(BinaryOpType::BitwiseXor,
                           NodePtr($2),
                           NodePtr(new IntConstant(-1)));
+    }
+    | '&' IDENTIFIER {
+        $$ = new AddressOf(std::move(*$2));
+        delete $2;
     }
     ;
 
@@ -435,12 +476,21 @@ parameter_list_opt
 
 parameter_list
     : type_specifier IDENTIFIER {
-        $$ = new ParameterList($1, std::move(*$2));
+        $$ = new ParameterList($1, std::move(*$2), false);
         delete $2;
     }
+    | type_specifier '*' IDENTIFIER {
+        $$ = new ParameterList($1, std::move(*$3), true);
+        delete $3;
+    }
     | parameter_list ',' type_specifier IDENTIFIER {
-        static_cast<ParameterList*>($1)->AddParameter($3, std::move(*$4));
+        static_cast<ParameterList*>($1)->AddParameter($3, std::move(*$4), false);
         delete $4;
+        $$ = $1;
+    }
+    | parameter_list ',' type_specifier '*' IDENTIFIER {
+        static_cast<ParameterList*>($1)->AddParameter($3, std::move(*$5), true);
+        delete $5;
         $$ = $1;
     }
     ;
@@ -462,7 +512,7 @@ argument_expression_list
 
 %%
 
-void yyerror (const char *s)
+void yyerror(const char *s)
 {
   std::cerr << "Error: " << s << " at line " << yylineno;
   std::cerr << " near '" << yytext << "'" << std::endl;
@@ -487,4 +537,3 @@ NodePtr ParseAST(std::string file_name)
 
   return NodePtr(g_root);
 }
-

@@ -1,8 +1,8 @@
 #pragma once
 
+#include "ast_context.hpp"
 #include "ast_node.hpp"
 #include "ast_type_specifier.hpp"
-#include "ast_context.hpp"
 
 namespace ast {
 
@@ -11,12 +11,14 @@ class ParameterList : public Node {
   std::vector<Context::ParamData> parameters_;
 
  public:
-  explicit ParameterList(TypeSpecifier type, std::string first_parameter) {
-    parameters_.push_back({type, std::move(first_parameter)});
+  explicit ParameterList(TypeSpecifier type, std::string first_parameter,
+                         bool is_pointer = false) {
+    parameters_.push_back({type, std::move(first_parameter), is_pointer});
   }
 
-  void AddParameter(TypeSpecifier type, std::string parameter) {
-    parameters_.push_back({type, std::move(parameter)});
+  void AddParameter(TypeSpecifier type, std::string parameter,
+                    bool is_pointer = false) {
+    parameters_.push_back({type, std::move(parameter), is_pointer});
   }
 
   const std::vector<Context::ParamData>& GetParameters() const {

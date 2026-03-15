@@ -10,12 +10,16 @@ void AddressOf::EmitRISC(std::ostream& stream, Context& context) const {
   try {
     int offset = context.LookupLocal(identifier_);
     stream << "addi t0, s0, " << offset << std::endl;
+    context.is_float_expr = false;
+    context.is_double_expr = false;
     return;
   } catch (...) {
   }
 
   if (context.IsGlobal(identifier_)) {
     stream << "la t0, " << identifier_ << std::endl;
+    context.is_float_expr = false;
+    context.is_double_expr = false;
     return;
   }
 

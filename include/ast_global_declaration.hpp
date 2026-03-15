@@ -1,17 +1,21 @@
 #pragma once
 
 #include "ast_node.hpp"
+#include "ast_type_specifier.hpp"
 
 namespace ast {
 
 class GlobalDeclaration : public Node {
  private:
+  TypeSpecifier type_;
   std::string identifier_;
   NodePtr initializer_;
 
  public:
-  explicit GlobalDeclaration(std::string identifier, NodePtr initializer = nullptr)
-      : identifier_(std::move(identifier)),
+  explicit GlobalDeclaration(TypeSpecifier type, std::string identifier,
+                             NodePtr initializer = nullptr)
+      : type_(type),
+        identifier_(std::move(identifier)),
         initializer_(std::move(initializer)) {}
 
   void EmitRISC(std::ostream& stream, Context& context) const override;

@@ -17,6 +17,8 @@ void PointerAssignment::EmitRISC(std::ostream& stream, Context& context) const {
   stream << "lw t0, " << ptr_offset << "(s0)" << std::endl;
   stream << "sw t1, 0(t0)" << std::endl;
   stream << "mv t0, t1" << std::endl;
+  context.is_float_expr = false;
+  context.is_double_expr = false;
 }
 
 void PointerAssignment::Print(std::ostream& stream) const {
