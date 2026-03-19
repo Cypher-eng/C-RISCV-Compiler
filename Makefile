@@ -1,25 +1,25 @@
 # Based on https://stackoverflow.com/a/52036564 which is well worth reading!
 
-CXXFLAGS := -std=c++20 # use the 2020 version of the C++ standard
-CXXFLAGS += -Wall # enable most warnings
-CXXFLAGS += -Wextra # enable extra warnings
-CXXFLAGS += -Werror # treat all warnings as errors
-CXXFLAGS += -fsanitize=address -fsanitize-recover=address # enable address sanitization
-CXXFLAGS += -static-libasan # statically link with Address Sanitizer
-CXXFLAGS += -fsanitize=leak # enable leak sanitization
-CXXFLAGS += -fsanitize=undefined # enable undefined behaviour sanitization
-CXXFLAGS += -I include # look for header files in the `include` directory
+CXXFLAGS := -std=c++20
+CXXFLAGS += -Wall
+CXXFLAGS += -Wextra
+CXXFLAGS += -Werror
+CXXFLAGS += -fsanitize=address -fsanitize-recover=address
+CXXFLAGS += -static-libasan
+CXXFLAGS += -fsanitize=leak
+CXXFLAGS += -fsanitize=undefined
+CXXFLAGS += -I include -I build
 ifdef DEBUG
-CXXFLAGS += -g # generate debugging information
-CXXFLAGS += -O0 # perform minimal optimisations
-CXXFLAGS += -rdynamic # to get more helpful traces when debugging
-CXXFLAGS += --coverage # enable code coverage
-CXXFLAGS += -DDEBUG # enable code behind "ifdef DEBUG"
+CXXFLAGS += -g
+CXXFLAGS += -O0
+CXXFLAGS += -rdynamic
+CXXFLAGS += --coverage
+CXXFLAGS += -DDEBUG
 else
-CXXFLAGS += -O3 # perform optimisations
+CXXFLAGS += -O3
 endif
 
-SOURCES := $(wildcard src/*.cpp) # all .cpp files are to be considered source files
+SOURCES := $(wildcard src/*.cpp)
 DEPENDENCIES := $(patsubst src/%.cpp,build/%.d,$(SOURCES))
 
 OBJECTS := $(patsubst src/%.cpp,build/%.o,$(SOURCES))
@@ -35,6 +35,7 @@ build/c_compiler: $(OBJECTS)
 	g++ $(CXXFLAGS) -o $@ $^
 
 -include $(DEPENDENCIES)
+-include build/parser.tab.d build/lexer.yy.d
 
 build/%.o: src/%.cpp Makefile
 	@mkdir -p $(@D)
@@ -47,6 +48,12 @@ build/parser.tab.cpp build/parser.tab.hpp: src/parser.y
 build/lexer.yy.cpp: src/lexer.flex build/parser.tab.hpp
 	@mkdir -p build
 	flex -o build/lexer.yy.cpp src/lexer.flex
+
+build/parser.tab.o: build/parser.tab.cpp
+	g++ $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+build/lexer.yy.o: build/lexer.yy.cpp
+	g++ $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 ifdef DEBUG
 coverage:

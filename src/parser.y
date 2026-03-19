@@ -1,6 +1,7 @@
 %code requires {
     #include "ast.hpp"
     #include "ast_float_constant.hpp"
+    #include "enum_table.hpp"
     #include "typedef_table.hpp"
     using namespace ast;
 
@@ -12,6 +13,10 @@
     int yylex(void);
     void yyerror(const char*);
     int yylex_destroy(void);
+}
+
+%code {
+    static int g_enum_next_value = 0;
 }
 
 %define parse.error detailed
@@ -41,7 +46,7 @@
 %token UNKNOWN
 
 %type <node_list> translation_unit block_item_list
-%type <node> external_declaration function_definition function_declaration global_declaration typedef_declaration
+%type <node> external_declaration function_definition function_declaration global_declaration typedef_declaration enum_declaration
 %type <node> statement compound_statement jump_statement declaration block_item
 %type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
@@ -50,6 +55,7 @@
 %type <node> pointer_dereference
 %type <node> expression_opt for_init_opt
 %type <node> parameter_list parameter_list_opt argument_expression_list argument_expression_list_opt
+%type <node> enumerator enumerator_list
 
 %type <type_specifier> type_specifier declaration_specifiers
 
@@ -64,7 +70,7 @@
 %left '+' '-'
 %left '*' '/' '%'
 %right UMINUS
-%right '='
+%right '=' ADD_ASSIGN SUB_ASSIGN
 
 %start ROOT
 %%
@@ -88,6 +94,7 @@ external_declaration
     | function_declaration { $$ = $1; }
     | global_declaration { $$ = $1; }
     | typedef_declaration { $$ = $1; }
+    | enum_declaration { $$ = $1; }
     ;
 
 function_definition
@@ -130,9 +137,43 @@ global_declaration
 
 typedef_declaration
     : TYPEDEF type_specifier IDENTIFIER ';' {
-        AddTypedefName(*$3, $2);
-        $$ = new TypedefDeclaration($2, std::move(*$3));
+        AddTypedefName(*$3, $2, false);
+        $$ = new TypedefDeclaration($2, std::move(*$3), false);
         delete $3;
+    }
+    | TYPEDEF type_specifier '*' IDENTIFIER ';' {
+        AddTypedefName(*$4, $2, true);
+        $$ = new TypedefDeclaration($2, std::move(*$4), true);
+        delete $4;
+    }
+    ;
+
+enum_declaration
+    : ENUM IDENTIFIER '{' { g_enum_next_value = 0; } enumerator_list '}' ';' {
+        delete $2;
+        $$ = new EnumDeclaration();
+    }
+    | ENUM '{' { g_enum_next_value = 0; } enumerator_list '}' ';' {
+        $$ = new EnumDeclaration();
+    }
+    ;
+
+enumerator_list
+    : enumerator { $$ = $1; }
+    | enumerator_list ',' enumerator { $$ = $1; }
+    ;
+
+enumerator
+    : IDENTIFIER {
+        AddEnumConstant(*$1, g_enum_next_value++);
+        $$ = new EnumDeclaration();
+        delete $1;
+    }
+    | IDENTIFIER '=' INT_CONSTANT {
+        AddEnumConstant(*$1, $3);
+        g_enum_next_value = $3 + 1;
+        $$ = new EnumDeclaration();
+        delete $1;
     }
     ;
 
@@ -147,6 +188,8 @@ type_specifier
     | VOID { $$ = TypeSpecifier::VOID; }
     | FLOAT { $$ = TypeSpecifier::FLOAT; }
     | DOUBLE { $$ = TypeSpecifier::DOUBLE; }
+    | UNSIGNED { $$ = TypeSpecifier::INT; }
+    | UNSIGNED INT { $$ = TypeSpecifier::INT; }
     | TYPE_NAME {
         $$ = GetTypedefType(*$1);
         delete $1;
@@ -173,6 +216,16 @@ declaration
     | type_specifier '*' IDENTIFIER '=' expression ';' {
         $$ = new Declaration($1, std::move(*$3), NodePtr($5), true);
         delete $3;
+    }
+    | TYPE_NAME IDENTIFIER ';' {
+        $$ = new Declaration(GetTypedefType(*$1), std::move(*$2), nullptr, IsTypedefPointer(*$1));
+        delete $1;
+        delete $2;
+    }
+    | TYPE_NAME IDENTIFIER '=' expression ';' {
+        $$ = new Declaration(GetTypedefType(*$1), std::move(*$2), NodePtr($4), IsTypedefPointer(*$1));
+        delete $1;
+        delete $2;
     }
     ;
 
@@ -214,6 +267,7 @@ block_item
     : statement { $$ = $1; }
     | declaration { $$ = $1; }
     | typedef_declaration { $$ = $1; }
+    | enum_declaration { $$ = $1; }
     ;
 
 block_item_list
@@ -370,6 +424,12 @@ additive_expression
 
 shift_expression
     : additive_expression { $$ = $1; }
+    | shift_expression LEFT_OP additive_expression {
+        $$ = new BinaryOp(BinaryOpType::ShiftLeft, NodePtr($1), NodePtr($3));
+    }
+    | shift_expression RIGHT_OP additive_expression {
+        $$ = new BinaryOp(BinaryOpType::ShiftRight, NodePtr($1), NodePtr($3));
+    }
     ;
 
 relational_expression
@@ -443,6 +503,30 @@ assignment_expression
         $$ = new Assignment(std::move(*$1), NodePtr($3));
         delete $1;
     }
+    | IDENTIFIER ADD_ASSIGN assignment_expression {
+        std::string name = *$1;
+        $$ = new Assignment(
+            name,
+            NodePtr(new BinaryOp(
+                BinaryOpType::Add,
+                NodePtr(new Identifier(name)),
+                NodePtr($3)
+            ))
+        );
+        delete $1;
+    }
+    | IDENTIFIER SUB_ASSIGN assignment_expression {
+        std::string name = *$1;
+        $$ = new Assignment(
+            name,
+            NodePtr(new BinaryOp(
+                BinaryOpType::Sub,
+                NodePtr(new Identifier(name)),
+                NodePtr($3)
+            ))
+        );
+        delete $1;
+    }
     | IDENTIFIER '[' expression ']' '=' assignment_expression {
         $$ = new ArrayAssignment(std::move(*$1), NodePtr($3), NodePtr($6));
         delete $1;
@@ -483,6 +567,11 @@ parameter_list
         $$ = new ParameterList($1, std::move(*$3), true);
         delete $3;
     }
+    | TYPE_NAME IDENTIFIER {
+        $$ = new ParameterList(GetTypedefType(*$1), std::move(*$2), IsTypedefPointer(*$1));
+        delete $1;
+        delete $2;
+    }
     | parameter_list ',' type_specifier IDENTIFIER {
         static_cast<ParameterList*>($1)->AddParameter($3, std::move(*$4), false);
         delete $4;
@@ -491,6 +580,12 @@ parameter_list
     | parameter_list ',' type_specifier '*' IDENTIFIER {
         static_cast<ParameterList*>($1)->AddParameter($3, std::move(*$5), true);
         delete $5;
+        $$ = $1;
+    }
+    | parameter_list ',' TYPE_NAME IDENTIFIER {
+        static_cast<ParameterList*>($1)->AddParameter(GetTypedefType(*$3), std::move(*$4), IsTypedefPointer(*$3));
+        delete $3;
+        delete $4;
         $$ = $1;
     }
     ;

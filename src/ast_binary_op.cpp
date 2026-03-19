@@ -193,6 +193,12 @@ void BinaryOp::EmitRISC(std::ostream& stream, Context& context) const {
       case BinaryOpType::Mod:
         stream << "  rem t0, t1, t0\n";
         break;
+      case BinaryOpType::ShiftLeft:
+        stream << "  sll t0, t1, t0\n";
+        break;
+      case BinaryOpType::ShiftRight:
+        stream << "  sra t0, t1, t0\n";
+        break;
       case BinaryOpType::LessThan:
         stream << "  slt t0, t1, t0\n";
         break;
@@ -247,6 +253,12 @@ void BinaryOp::Print(std::ostream& stream) const {
       break;
     case BinaryOpType::Mod:
       stream << " % ";
+      break;
+    case BinaryOpType::ShiftLeft:
+      stream << " << ";
+      break;
+    case BinaryOpType::ShiftRight:
+      stream << " >> ";
       break;
     case BinaryOpType::LessThan:
       stream << " < ";

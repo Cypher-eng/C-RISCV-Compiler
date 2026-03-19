@@ -5,6 +5,7 @@
   extern "C" int fileno(FILE *stream);
 
   #include "parser.tab.hpp"
+  #include "enum_table.hpp"
   #include "typedef_table.hpp"
 
   [[maybe_unused]] static void yyunput (int c, char * yy_bp);
@@ -54,7 +55,12 @@ IS  (u|U|l|L)*
 "while"			{return(WHILE);}
 
 {L}({L}|{D})*		{
-    yylval.string = new std::string(yytext);
+    std::string text(yytext);
+    if (ast::IsEnumConstantName(text)) {
+        yylval.number_int = ast::GetEnumConstantValue(text);
+        return(INT_CONSTANT);
+    }
+    yylval.string = new std::string(text);
     if (ast::IsTypedefName(*yylval.string)) {
         return(TYPE_NAME);
     }

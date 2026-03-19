@@ -19,6 +19,7 @@
 #include "ast_declaration.hpp"
 #include "ast_dereference.hpp"
 #include "ast_direct_declarator.hpp"
+#include "ast_enum_declaration.hpp"
 #include "ast_float_constant.hpp"
 #include "ast_for_statement.hpp"
 #include "ast_function_call.hpp"
@@ -36,6 +37,7 @@
 #include "ast_type_specifier.hpp"
 #include "ast_typedef_declaration.hpp"
 #include "ast_while_statement.hpp"
+#include "enum_table.hpp"
 #include "typedef_table.hpp"
 
 ast::NodePtr ParseAST(std::string file_name);
