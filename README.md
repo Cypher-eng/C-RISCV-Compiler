@@ -68,6 +68,6 @@ Instead of building the entire frontend at once, we focused on completely integr
 | **`Switch` and `Enum` Implementation** | @Jingting, @Zhengran | AST, Context | 5 hrs | 4 hrs | ✅ **Done** | Collaboratively implemented `switch` statements by generating chained conditional branches and dynamic labels. Successfully mapped `enum` constants to static integer values in the symbol table. |
 | **Strings & Structs** | @Jingting, @Zhengran | AST, Memory | 8 hrs | - | ❌ **Descoped** | Only 9 tests remaining. Left unhandled due to time constraints. `Strings` require `.rodata` segment pooling, and `Structs` require complex memory padding/alignment logic. Descoped to guarantee the absolute stability of core features. |
 
-### 🔍 Final Project Summary
+### Final Project Summary
 * **Conclusion:** We achieved an extraordinary **89.5% pass rate (77/86)**, securing highly complex testing suites including Double Precision Math, Pointers, Arrays, and recursive algorithms.
 * **Lessons Learned:** Debugging assembly requires absolute precision. Our decision to build a deeply integrated `Context` object that tracks scope, types, and register states was the definitive factor in our success. While `structs` and `strings` were strategically descoped, the core compiler engine we built is highly optimized, fully ABI-compliant, and structurally sound.
