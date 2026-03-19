@@ -1,11 +1,11 @@
-# 🚀 Compiler Project Progress Log
+# Compiler Project Progress Log
 
 **Final Project Status:** 73 / 86 Tests Passed (84.8%)
 **Key Achievements:** Full support for integer/floating-point arithmetic (including `double`), robust stack frame management, pointers (with arithmetic), arrays (local/global), complex control flow, and multi-file program linking.
 
 ---
 
-## 📅 Week 1: Infrastructure & Local Variables
+## Week 1: Infrastructure & Local Variables
 
 **Development Strategy:** Vertical Slicing. 
 Instead of building the entire frontend at once, we focused on completely integrating a single feature end-to-end (from Lexer to RISC-V Assembly) for **local variable declarations and assignments**.
@@ -18,13 +18,13 @@ Instead of building the entire frontend at once, we focused on completely integr
 | **Parser Implementation (Bison)** | @PersonA | Lexer | 6 hrs | 8 hrs | ✅ **Done** | **Pessimistic:** Bison grammar was more complex than anticipated. Initially missed the grammar rules for "variable declarations" and "assignment expressions", requiring secondary patching. |
 | **AST Node Classes Construction** | @PersonA, @PersonB | Parser | 3 hrs | 4 hrs | ✅ **Done** | Required resolving a syntax issue in Bison where variable declarations with initializers (`int x = 5;`) were missing. Mapped Bison's `$2` and `$4` tokens to C++ AST constructors. |
 
-### 🔍 Week 1 Summary
+### Week 1 Summary
 * **Estimation Analysis:** Tokenization was optimistic, but we underestimated C90 grammar complexity and the RISC-V memory model.
 * **Next Steps:** Allocate more buffer time for debugging Assembly generation (Code Gen) as it is highly error-prone.
 
 ---
 
-## 📅 Week 2: Arithmetic Expressions & Control Flow
+## Week 2: Arithmetic Expressions & Control Flow
 
 **Development Strategy:** Building upon the stable local variable infrastructure, we implemented stack-based arithmetic evaluations and fundamental branch jumping (`if` and `while`) in the RISC-V assembly generation.
 
@@ -34,12 +34,12 @@ Instead of building the entire frontend at once, we focused on completely integr
 | **Arithmetic Expressions (BinaryOp)** | @PersonA, @PersonB | Local Variables | 4 hrs | 5 hrs | ✅ **Done** | **Pessimistic:** Encountered a critical "Register Contract" bug. Implemented hardware stack usage (`addi sp, sp, -4`, `sw t0, 0(sp)`) to protect left operands. Standardized ABI to always return expression results in `t0`. |
 | **Basic Control Flow (`If` and `While`)** | @PersonA, @PersonB | AST Nodes | 5 hrs | 4 hrs | ✅ **Done** | **Optimistic:** Utilizing the `NewLabel()` function in the `Context` made branch generation (`beqz`, `j`) straightforward. Generated `.L0`, `.L1` labels for accurate jump targets. |
 
-### 🔍 Week 2 Summary
+### Week 2 Summary
 * **Architecture Validation:** The "dummy stream" strategy for the two-pass AST traversal and standardizing the return register to `t0` completely stabilized our backend.
 
 ---
 
-## 📅 Week 3: The Floating-Point ABI & Advanced Types
+## Week 3: The Floating-Point ABI & Advanced Types
 
 **Development Strategy:** Tackle the hardest architectural challenges: Floating-point numbers (`float` and `double`) and their distinct hardware registers (`f` extension), alongside Global Variables and Type tracking.
 
@@ -51,13 +51,13 @@ Instead of building the entire frontend at once, we focused on completely integr
 | **Double Precision (`double`) Support** | @PersonA | BinaryOp, Parser | 4 hrs | 4 hrs | ✅ **Done** | Extended the type system to support 64-bit floats. Carefully mapped operations to `.d` suffix instructions (`fadd.d`, `fsd`, `fld`) and adjusted stack offsets from 4 bytes to 8 bytes. |
 | **`sizeof` and `typedef` parsing** | @PersonB | Parser | 4 hrs | 3 hrs | ✅ **Done** | Implemented AST nodes for compile-time evaluation of sizes based on type specifiers. |
 
-### 🔍 Week 3 Summary
+### Week 3 Summary
 * **Estimation Analysis:** Integrating the RISC-V floating-point ABI was the most mathematically and structurally demanding phase. Differentiating between `sp` (dynamic temporary stack) and `s0` (stable frame pointer) was critical for `float` memory safety.
 * **Next Steps:** Capitalize on the stabilized type system to implement indirect memory access (Pointers & Arrays).
 
 ---
 
-## 📅 Week 4: Pointers, Arrays, and Final Integration
+## Week 4: Pointers, Arrays, and Final Integration
 
 **Development Strategy:** Expand the memory model to handle indirect addressing (pointers) and contiguous memory blocks (arrays), culminating in the execution of complex algorithms (Fibonacci, Sqrt).
 
