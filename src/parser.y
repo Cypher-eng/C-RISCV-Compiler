@@ -48,6 +48,7 @@
 %type <node_list> translation_unit block_item_list
 %type <node> external_declaration function_definition function_declaration global_declaration typedef_declaration enum_declaration
 %type <node> statement compound_statement jump_statement declaration block_item
+%type <node> switch_statement labeled_statement
 %type <node> expression assignment_expression conditional_expression logical_or_expression logical_and_expression
 %type <node> inclusive_or_expression exclusive_or_expression and_expression equality_expression relational_expression
 %type <node> shift_expression additive_expression multiplicative_expression cast_expression unary_expression
@@ -159,20 +160,20 @@ enum_declaration
     ;
 
 enumerator_list
-    : enumerator { $$ = $1; }
-    | enumerator_list ',' enumerator { $$ = $1; }
+    : enumerator { $$ = nullptr; }
+    | enumerator_list ',' enumerator { $$ = nullptr; }
     ;
 
 enumerator
     : IDENTIFIER {
         AddEnumConstant(*$1, g_enum_next_value++);
-        $$ = new EnumDeclaration();
+        $$ = nullptr;
         delete $1;
     }
     | IDENTIFIER '=' INT_CONSTANT {
         AddEnumConstant(*$1, $3);
         g_enum_next_value = $3 + 1;
-        $$ = new EnumDeclaration();
+        $$ = nullptr;
         delete $1;
     }
     ;
@@ -232,6 +233,8 @@ declaration
 statement
     : jump_statement { $$ = $1; }
     | compound_statement { $$ = $1; }
+    | switch_statement { $$ = $1; }
+    | labeled_statement { $$ = $1; }
     | expression ';' { $$ = $1; }
     | ';' { $$ = nullptr; }
     | IF '(' expression ')' statement {
@@ -251,6 +254,21 @@ statement
     }
     | CONTINUE ';' {
         $$ = new ContinueStatement();
+    }
+    ;
+
+switch_statement
+    : SWITCH '(' expression ')' statement {
+        $$ = new SwitchStatement(NodePtr($3), NodePtr($5));
+    }
+    ;
+
+labeled_statement
+    : CASE INT_CONSTANT ':' statement {
+        $$ = new CaseStatement($2, NodePtr($4));
+    }
+    | DEFAULT ':' statement {
+        $$ = new DefaultStatement(NodePtr($3));
     }
     ;
 

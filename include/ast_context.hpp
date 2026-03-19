@@ -49,6 +49,7 @@ class Context {
   };
 
   std::vector<ParamData> current_parameters;
+
   void ResetFunction() {
     next_local_offset = -8;
     current_frame_size = 0;
@@ -60,6 +61,7 @@ class Context {
     scope_stack_size.clear();
     loop_break_labels.clear();
     loop_continue_labels.clear();
+    switch_break_labels.clear();
   }
 
   void EnterScope() {
@@ -209,6 +211,8 @@ class Context {
     loop_continue_labels.pop_back();
   }
 
+  bool HasLoop() const { return !loop_break_labels.empty(); }
+
   std::string CurrentBreakLabel() const {
     if (loop_break_labels.empty()) {
       throw std::runtime_error("break error");
@@ -225,6 +229,26 @@ class Context {
       throw std::runtime_error("continue error");
     }
     return loop_continue_labels.back();
+  }
+
+  void EnterSwitch(const std::string& break_label) {
+    switch_break_labels.push_back(break_label);
+  }
+
+  void ExitSwitch() {
+    if (switch_break_labels.empty()) {
+      throw std::runtime_error("ExitSwitch error");
+    }
+    switch_break_labels.pop_back();
+  }
+
+  bool HasSwitch() const { return !switch_break_labels.empty(); }
+
+  std::string CurrentSwitchBreakLabel() const {
+    if (switch_break_labels.empty()) {
+      throw std::runtime_error("switch break error");
+    }
+    return switch_break_labels.back();
   }
 
  private:
@@ -263,6 +287,7 @@ class Context {
   std::unordered_map<std::string, GlobalInfo> globals;
   std::vector<std::string> loop_break_labels;
   std::vector<std::string> loop_continue_labels;
+  std::vector<std::string> switch_break_labels;
 };
 
 }  // namespace ast
